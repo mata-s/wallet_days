@@ -42,11 +42,7 @@ const BudgetHistorySchema = CollectionSchema(
       name: r'startDate',
       type: IsarType.dateTime,
     ),
-    r'streak': PropertySchema(
-      id: 5,
-      name: r'streak',
-      type: IsarType.long,
-    ),
+    r'streak': PropertySchema(id: 5, name: r'streak', type: IsarType.long),
     r'totalBudget': PropertySchema(
       id: 6,
       name: r'totalBudget',
@@ -56,8 +52,9 @@ const BudgetHistorySchema = CollectionSchema(
       id: 7,
       name: r'totalExpense',
       type: IsarType.long,
-    )
+    ),
   },
+
   estimateSize: _budgetHistoryEstimateSize,
   serialize: _budgetHistorySerialize,
   deserialize: _budgetHistoryDeserialize,
@@ -66,10 +63,11 @@ const BudgetHistorySchema = CollectionSchema(
   indexes: {},
   links: {},
   embeddedSchemas: {},
+
   getId: _budgetHistoryGetId,
   getLinks: _budgetHistoryGetLinks,
   attach: _budgetHistoryAttach,
-  version: '3.1.0+1',
+  version: '3.3.2',
 );
 
 int _budgetHistoryEstimateSize(
@@ -153,7 +151,10 @@ List<IsarLinkBase<dynamic>> _budgetHistoryGetLinks(BudgetHistory object) {
 }
 
 void _budgetHistoryAttach(
-    IsarCollection<dynamic> col, Id id, BudgetHistory object) {
+  IsarCollection<dynamic> col,
+  Id id,
+  BudgetHistory object,
+) {
   object.id = id;
 }
 
@@ -169,17 +170,16 @@ extension BudgetHistoryQueryWhereSort
 extension BudgetHistoryQueryWhere
     on QueryBuilder<BudgetHistory, BudgetHistory, QWhereClause> {
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterWhereClause> idEqualTo(
-      Id id) {
+    Id id,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: id,
-        upper: id,
-      ));
+      return query.addWhereClause(IdWhereClause.between(lower: id, upper: id));
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterWhereClause> idNotEqualTo(
-      Id id) {
+    Id id,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
@@ -202,8 +202,9 @@ extension BudgetHistoryQueryWhere
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterWhereClause> idGreaterThan(
-      Id id,
-      {bool include = false}) {
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.greaterThan(lower: id, includeLower: include),
@@ -212,8 +213,9 @@ extension BudgetHistoryQueryWhere
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterWhereClause> idLessThan(
-      Id id,
-      {bool include = false}) {
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.lessThan(upper: id, includeUpper: include),
@@ -228,12 +230,14 @@ extension BudgetHistoryQueryWhere
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: lowerId,
-        includeLower: includeLower,
-        upper: upperId,
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IdWhereClause.between(
+          lower: lowerId,
+          includeLower: includeLower,
+          upper: upperId,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 }
@@ -241,194 +245,190 @@ extension BudgetHistoryQueryWhere
 extension BudgetHistoryQueryFilter
     on QueryBuilder<BudgetHistory, BudgetHistory, QFilterCondition> {
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      bestStreakEqualTo(int value) {
+  bestStreakEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'bestStreak',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'bestStreak', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      bestStreakGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
+  bestStreakGreaterThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'bestStreak',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'bestStreak',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      bestStreakLessThan(
-    int value, {
-    bool include = false,
-  }) {
+  bestStreakLessThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'bestStreak',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'bestStreak',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      bestStreakBetween(
+  bestStreakBetween(
     int lower,
     int upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'bestStreak',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'bestStreak',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      createdAtEqualTo(DateTime value) {
+  createdAtEqualTo(DateTime value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'createdAt',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'createdAt', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      createdAtGreaterThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  createdAtGreaterThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'createdAt',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'createdAt',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      createdAtLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  createdAtLessThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'createdAt',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'createdAt',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      createdAtBetween(
+  createdAtBetween(
     DateTime lower,
     DateTime upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'createdAt',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'createdAt',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      endDateEqualTo(DateTime value) {
+  endDateEqualTo(DateTime value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'endDate',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'endDate', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      endDateGreaterThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  endDateGreaterThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'endDate',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'endDate',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      endDateLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  endDateLessThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'endDate',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'endDate',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      endDateBetween(
+  endDateBetween(
     DateTime lower,
     DateTime upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'endDate',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'endDate',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition> idEqualTo(
-      Id value) {
+    Id value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'id', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      idGreaterThan(
-    Id value, {
-    bool include = false,
-  }) {
+  idGreaterThan(Id value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -437,11 +437,13 @@ extension BudgetHistoryQueryFilter
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -452,247 +454,244 @@ extension BudgetHistoryQueryFilter
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'id',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'id',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      isAchievedEqualTo(bool value) {
+  isAchievedEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'isAchieved',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'isAchieved', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      startDateEqualTo(DateTime value) {
+  startDateEqualTo(DateTime value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'startDate',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'startDate', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      startDateGreaterThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  startDateGreaterThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'startDate',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'startDate',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      startDateLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  startDateLessThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'startDate',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'startDate',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      startDateBetween(
+  startDateBetween(
     DateTime lower,
     DateTime upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'startDate',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'startDate',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      streakEqualTo(int value) {
+  streakEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'streak',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'streak', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      streakGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
+  streakGreaterThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'streak',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'streak',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      streakLessThan(
-    int value, {
-    bool include = false,
-  }) {
+  streakLessThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'streak',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'streak',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      streakBetween(
+  streakBetween(
     int lower,
     int upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'streak',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'streak',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalBudgetEqualTo(int value) {
+  totalBudgetEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'totalBudget',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'totalBudget', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalBudgetGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
+  totalBudgetGreaterThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'totalBudget',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'totalBudget',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalBudgetLessThan(
-    int value, {
-    bool include = false,
-  }) {
+  totalBudgetLessThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'totalBudget',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'totalBudget',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalBudgetBetween(
+  totalBudgetBetween(
     int lower,
     int upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'totalBudget',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'totalBudget',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalExpenseEqualTo(int value) {
+  totalExpenseEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'totalExpense',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'totalExpense', value: value),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalExpenseGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
+  totalExpenseGreaterThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'totalExpense',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'totalExpense',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalExpenseLessThan(
-    int value, {
-    bool include = false,
-  }) {
+  totalExpenseLessThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'totalExpense',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'totalExpense',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterFilterCondition>
-      totalExpenseBetween(
+  totalExpenseBetween(
     int lower,
     int upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'totalExpense',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'totalExpense',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 }
@@ -712,7 +711,7 @@ extension BudgetHistoryQuerySortBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      sortByBestStreakDesc() {
+  sortByBestStreakDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'bestStreak', Sort.desc);
     });
@@ -725,7 +724,7 @@ extension BudgetHistoryQuerySortBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      sortByCreatedAtDesc() {
+  sortByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.desc);
     });
@@ -750,7 +749,7 @@ extension BudgetHistoryQuerySortBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      sortByIsAchievedDesc() {
+  sortByIsAchievedDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isAchieved', Sort.desc);
     });
@@ -763,7 +762,7 @@ extension BudgetHistoryQuerySortBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      sortByStartDateDesc() {
+  sortByStartDateDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'startDate', Sort.desc);
     });
@@ -788,21 +787,21 @@ extension BudgetHistoryQuerySortBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      sortByTotalBudgetDesc() {
+  sortByTotalBudgetDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'totalBudget', Sort.desc);
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      sortByTotalExpense() {
+  sortByTotalExpense() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'totalExpense', Sort.asc);
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      sortByTotalExpenseDesc() {
+  sortByTotalExpenseDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'totalExpense', Sort.desc);
     });
@@ -818,7 +817,7 @@ extension BudgetHistoryQuerySortThenBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      thenByBestStreakDesc() {
+  thenByBestStreakDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'bestStreak', Sort.desc);
     });
@@ -831,7 +830,7 @@ extension BudgetHistoryQuerySortThenBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      thenByCreatedAtDesc() {
+  thenByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.desc);
     });
@@ -868,7 +867,7 @@ extension BudgetHistoryQuerySortThenBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      thenByIsAchievedDesc() {
+  thenByIsAchievedDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isAchieved', Sort.desc);
     });
@@ -881,7 +880,7 @@ extension BudgetHistoryQuerySortThenBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      thenByStartDateDesc() {
+  thenByStartDateDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'startDate', Sort.desc);
     });
@@ -906,21 +905,21 @@ extension BudgetHistoryQuerySortThenBy
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      thenByTotalBudgetDesc() {
+  thenByTotalBudgetDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'totalBudget', Sort.desc);
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      thenByTotalExpense() {
+  thenByTotalExpense() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'totalExpense', Sort.asc);
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QAfterSortBy>
-      thenByTotalExpenseDesc() {
+  thenByTotalExpenseDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'totalExpense', Sort.desc);
     });
@@ -966,14 +965,14 @@ extension BudgetHistoryQueryWhereDistinct
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QDistinct>
-      distinctByTotalBudget() {
+  distinctByTotalBudget() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'totalBudget');
     });
   }
 
   QueryBuilder<BudgetHistory, BudgetHistory, QDistinct>
-      distinctByTotalExpense() {
+  distinctByTotalExpense() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'totalExpense');
     });

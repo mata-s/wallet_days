@@ -14,12 +14,7 @@ class MoneyUsagePage extends StatefulWidget {
   State<MoneyUsagePage> createState() => _MoneyUsagePageState();
 }
 
-enum _UsagePeriod {
-  thisMonth,
-  lastMonth,
-  byYear,
-  all,
-}
+enum _UsagePeriod { thisMonth, lastMonth, byYear, all }
 
 class _MoneyUsagePageState extends State<MoneyUsagePage> {
   final NumberFormat _yenFormatter = NumberFormat('#,###');
@@ -45,7 +40,7 @@ class _MoneyUsagePageState extends State<MoneyUsagePage> {
 
     final expenses = await IsarService.getExpenses();
     final budgetHistories = await IsarService.getBudgetHistories();
-    expenses.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    expenses.sort((a, b) => b.effectiveSpentAt.compareTo(a.effectiveSpentAt));
 
     if (!mounted) return;
 
@@ -58,167 +53,166 @@ class _MoneyUsagePageState extends State<MoneyUsagePage> {
 
   String? _languageOverride;
 
-Future<void> _loadLanguagePreference() async {
-  final prefs = await SharedPreferences.getInstance();
-  if (!mounted) return;
-  setState(() {
-    _languageOverride = prefs.getString('app_language');
-  });
-}
-
-String _currentLang() {
-  if (_languageOverride != null) return _languageOverride!;
-  final device = Localizations.localeOf(context).languageCode;
-  return device == 'ja' ? 'ja' : 'en';
-}
-
-String _t(String ja, String en) {
-  return _currentLang() == 'ja' ? ja : en;
-}
-
-String _formatMoney(int amount) {
-  if (_currentLang() == 'ja') {
-    return '¥${_yenFormatter.format(amount)}';
+  Future<void> _loadLanguagePreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _languageOverride = prefs.getString('app_language');
+    });
   }
 
-  return NumberFormat.currency(
-    locale: 'en_US',
-    symbol: '\$',
-    decimalDigits: 2,
-  ).format(amount / 100);
-}
-
-String _formatYear(int year) {
-  return _currentLang() == 'ja' ? '$year年' : '$year';
-}
-
-
-List<BudgetHistory> get _sortedBudgetHistories {
-  final list = [..._budgetHistories];
-  list.sort((a, b) => b.endDate.compareTo(a.endDate));
-  return list;
-}
-
-BudgetHistory? get _currentHistory {
-  // final now = DateTime.now();
-  final now = getNow();
-  for (final history in _sortedBudgetHistories) {
-    final isInRange =
-        !now.isBefore(history.startDate) && now.isBefore(history.endDate);
-    if (isInRange) return history;
+  String _currentLang() {
+    if (_languageOverride != null) return _languageOverride!;
+    final device = Localizations.localeOf(context).languageCode;
+    return device == 'ja' ? 'ja' : 'en';
   }
-  return _sortedBudgetHistories.isEmpty ? null : _sortedBudgetHistories.first;
-}
 
-List<BudgetHistory> get _relevantBudgetHistories {
-  final sorted = _sortedBudgetHistories;
-
-  switch (_selectedPeriod) {
-    case _UsagePeriod.thisMonth:
-      final current = _currentHistory;
-      return current == null ? [] : [current];
-
-    case _UsagePeriod.lastMonth:
-      final current = _currentHistory;
-      if (current == null) return [];
-      final index = sorted.indexWhere((h) => h.id == current.id);
-      if (index < 0 || index + 1 >= sorted.length) return [];
-      return [sorted[index + 1]];
-
-    case _UsagePeriod.byYear:
-      return sorted.where((history) {
-        return history.startDate.year == _selectedYear ||
-            history.endDate.year == _selectedYear;
-      }).toList();
-
-    case _UsagePeriod.all:
-      return sorted;
+  String _t(String ja, String en) {
+    return _currentLang() == 'ja' ? ja : en;
   }
-}
 
-List<Expense> get _filteredExpenses {
-  final histories = _relevantBudgetHistories;
-  if (histories.isEmpty) return [];
-
-  return _expenses.where((expense) {
-    for (final history in histories) {
-      final isInRange =
-          !expense.createdAt.isBefore(history.startDate) &&
-          expense.createdAt.isBefore(history.endDate);
-      if (isInRange) return true;
+  String _formatMoney(int amount) {
+    if (_currentLang() == 'ja') {
+      return '¥${_yenFormatter.format(amount)}';
     }
-    return false;
-  }).toList();
-}
+
+    return NumberFormat.currency(
+      locale: 'en_US',
+      symbol: '\$',
+      decimalDigits: 2,
+    ).format(amount / 100);
+  }
+
+  String _formatYear(int year) {
+    return _currentLang() == 'ja' ? '$year年' : '$year';
+  }
+
+  List<BudgetHistory> get _sortedBudgetHistories {
+    final list = [..._budgetHistories];
+    list.sort((a, b) => b.endDate.compareTo(a.endDate));
+    return list;
+  }
+
+  BudgetHistory? get _currentHistory {
+    // final now = DateTime.now();
+    final now = getNow();
+    for (final history in _sortedBudgetHistories) {
+      final isInRange =
+          !now.isBefore(history.startDate) && now.isBefore(history.endDate);
+      if (isInRange) return history;
+    }
+    return _sortedBudgetHistories.isEmpty ? null : _sortedBudgetHistories.first;
+  }
+
+  List<BudgetHistory> get _relevantBudgetHistories {
+    final sorted = _sortedBudgetHistories;
+
+    switch (_selectedPeriod) {
+      case _UsagePeriod.thisMonth:
+        final current = _currentHistory;
+        return current == null ? [] : [current];
+
+      case _UsagePeriod.lastMonth:
+        final current = _currentHistory;
+        if (current == null) return [];
+        final index = sorted.indexWhere((h) => h.id == current.id);
+        if (index < 0 || index + 1 >= sorted.length) return [];
+        return [sorted[index + 1]];
+
+      case _UsagePeriod.byYear:
+        return sorted.where((history) {
+          return history.startDate.year == _selectedYear ||
+              history.endDate.year == _selectedYear;
+        }).toList();
+
+      case _UsagePeriod.all:
+        return sorted;
+    }
+  }
+
+  List<Expense> get _filteredExpenses {
+    final histories = _relevantBudgetHistories;
+    if (histories.isEmpty) return [];
+
+    return _expenses.where((expense) {
+      for (final history in histories) {
+        final isInRange =
+            !expense.effectiveSpentAt.isBefore(history.startDate) &&
+            expense.effectiveSpentAt.isBefore(history.endDate);
+        if (isInRange) return true;
+      }
+      return false;
+    }).toList();
+  }
 
   int get _totalAmount =>
       _filteredExpenses.fold<int>(0, (sum, e) => sum + e.amount);
 
-int get _summaryBottomTotal {
-  switch (_selectedPeriod) {
-    case _UsagePeriod.thisMonth:
-    case _UsagePeriod.lastMonth:
-      return 0;
-    case _UsagePeriod.byYear:
-      return _totalAmount;
-    case _UsagePeriod.all:
-      return _expenses.fold<int>(0, (sum, e) => sum + e.amount.toInt());
+  int get _summaryBottomTotal {
+    switch (_selectedPeriod) {
+      case _UsagePeriod.thisMonth:
+      case _UsagePeriod.lastMonth:
+        return 0;
+      case _UsagePeriod.byYear:
+        return _totalAmount;
+      case _UsagePeriod.all:
+        return _expenses.fold<int>(0, (sum, e) => sum + e.amount.toInt());
+    }
   }
-}
 
-String? get _summaryBottomLabel {
-  switch (_selectedPeriod) {
-    case _UsagePeriod.thisMonth:
-    case _UsagePeriod.lastMonth:
-      return null;
-    case _UsagePeriod.byYear:
-      return _t('$_selectedYear年合計', '${_formatYear(_selectedYear)} total');
-    case _UsagePeriod.all:
-      return _t('全期間合計', 'All-time total');
+  String? get _summaryBottomLabel {
+    switch (_selectedPeriod) {
+      case _UsagePeriod.thisMonth:
+      case _UsagePeriod.lastMonth:
+        return null;
+      case _UsagePeriod.byYear:
+        return _t('$_selectedYear年合計', '${_formatYear(_selectedYear)} total');
+      case _UsagePeriod.all:
+        return _t('全期間合計', 'All-time total');
+    }
   }
-}
 
+  int get _remainingBudget {
+    final histories = _relevantBudgetHistories;
+    if (histories.isEmpty) return 0;
 
+    final totalBudget = histories.fold<int>(
+      0,
+      (sum, history) => sum + history.totalBudget,
+    );
 
-int get _remainingBudget {
-  final histories = _relevantBudgetHistories;
-  if (histories.isEmpty) return 0;
-
-  final totalBudget = histories.fold<int>(
-    0,
-    (sum, history) => sum + history.totalBudget,
-  );
-
-  return totalBudget - _totalAmount;
-}
-
-int get _previousPeriodTotal {
-  final sorted = _sortedBudgetHistories;
-  final current = _currentHistory;
-  if (sorted.isEmpty || current == null) return 0;
-
-  switch (_selectedPeriod) {
-    case _UsagePeriod.thisMonth:
-      final index = sorted.indexWhere((h) => h.id == current.id);
-      if (index < 0 || index + 1 >= sorted.length) return 0;
-      return sorted[index + 1].totalExpense;
-
-    case _UsagePeriod.lastMonth:
-      final index = sorted.indexWhere((h) => h.id == current.id);
-      if (index < 0 || index + 2 >= sorted.length) return 0;
-      return sorted[index + 2].totalExpense;
-
-    case _UsagePeriod.byYear:
-      return sorted
-          .where((history) =>
-              history.startDate.year == _selectedYear - 1 ||
-              history.endDate.year == _selectedYear - 1)
-          .fold<int>(0, (sum, history) => sum + history.totalExpense);
-
-    case _UsagePeriod.all:
-      return 0;
+    return totalBudget - _totalAmount;
   }
-}
+
+  int get _previousPeriodTotal {
+    final sorted = _sortedBudgetHistories;
+    final current = _currentHistory;
+    if (sorted.isEmpty || current == null) return 0;
+
+    switch (_selectedPeriod) {
+      case _UsagePeriod.thisMonth:
+        final index = sorted.indexWhere((h) => h.id == current.id);
+        if (index < 0 || index + 1 >= sorted.length) return 0;
+        return sorted[index + 1].totalExpense;
+
+      case _UsagePeriod.lastMonth:
+        final index = sorted.indexWhere((h) => h.id == current.id);
+        if (index < 0 || index + 2 >= sorted.length) return 0;
+        return sorted[index + 2].totalExpense;
+
+      case _UsagePeriod.byYear:
+        return sorted
+            .where(
+              (history) =>
+                  history.startDate.year == _selectedYear - 1 ||
+                  history.endDate.year == _selectedYear - 1,
+            )
+            .fold<int>(0, (sum, history) => sum + history.totalExpense);
+
+      case _UsagePeriod.all:
+        return 0;
+    }
+  }
 
   String get _selectedPeriodLabel {
     switch (_selectedPeriod) {
@@ -266,7 +260,9 @@ int get _previousPeriodTotal {
     final map = <String, int>{};
 
     for (final expense in _filteredExpenses) {
-      final label = expense.storeName.trim().isEmpty ? _t('店名なし', 'No store name') : expense.storeName;
+      final label = expense.storeName.trim().isEmpty
+          ? _t('店名なし', 'No store name')
+          : expense.storeName;
       map[label] = (map[label] ?? 0) + expense.amount.toInt();
     }
 
@@ -278,14 +274,14 @@ int get _previousPeriodTotal {
     return rows.take(10).toList();
   }
 
-List<int> get _availableYears {
-  final years = _budgetHistories
-      .expand((history) => [history.startDate.year, history.endDate.year])
-      .toSet()
-      .toList();
-  years.sort((a, b) => b.compareTo(a));
-  return years;
-}
+  List<int> get _availableYears {
+    final years = _budgetHistories
+        .expand((history) => [history.startDate.year, history.endDate.year])
+        .toSet()
+        .toList();
+    years.sort((a, b) => b.compareTo(a));
+    return years;
+  }
 
   void _showYearPicker() {
     FocusScope.of(context).requestFocus(FocusNode());
@@ -305,7 +301,10 @@ List<int> get _availableYears {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -332,7 +331,10 @@ List<int> get _availableYears {
                       },
                       child: Text(
                         _t('決定', 'Done'),
-                        style: const TextStyle(fontSize: 16, color: Colors.blue),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: Colors.blue,
+                        ),
                       ),
                     ),
                   ],
@@ -378,78 +380,76 @@ List<int> get _availableYears {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _expenses.isEmpty
-              ? Center(
-                  child: Text(_t('まだ支出がありません', 'No expenses yet')),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadExpenses,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      _PeriodSelector(
-                        selectedPeriod: _selectedPeriod,
-                        onChanged: (period) {
-                          setState(() {
-                            _selectedPeriod = period;
-                          });
-                        },
-                        languageCode: _currentLang(),
-                      ),
-                      const SizedBox(height: 16),
-                      if (_selectedPeriod == _UsagePeriod.byYear)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _YearPickerButton(
-                            selectedYear: _selectedYear,
-                            onTap: _showYearPicker,
-                            languageCode: _currentLang(),
-                          ),
-                        ),
-                      const SizedBox(height: 16),
-                      _SummaryCard(
-                        title: _selectedPeriodLabel,
-                        totalAmount: _totalAmount,
-                        bottomTotal: _summaryBottomTotal,
-                        bottomLabel: _summaryBottomLabel,
-                        previousPeriodTotal: _previousPeriodTotal,
-                        comparisonLabel: _comparisonLabel,
-                        expenseCount: _filteredExpenses.length,
-                        remainingBudget: _remainingBudget,
-                        showRemaining: _relevantBudgetHistories.isNotEmpty,
-                        formatMoney: _formatMoney,
-                        languageCode: _currentLang(),
-                      ),
-                      const SizedBox(height: 16),
-                      _SectionCard(
-                        title: _t('カテゴリ別', 'By category'),
-                        children: _categoryTotals
-                            .map(
-                              (row) => _AmountListTile(
-                                label: row.label,
-                                amount: row.amount,
-                                totalAmount: _totalAmount,
-                                formatMoney: _formatMoney,
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 16),
-                      _SectionCard(
-                        title: _t('お店別 TOP10', 'Top stores'),
-                        children: _storeTotals
-                            .map(
-                              (row) => _AmountListTile(
-                                label: row.label,
-                                amount: row.amount,
-                                totalAmount: _totalAmount,
-                                formatMoney: _formatMoney,
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
+          ? Center(child: Text(_t('まだ支出がありません', 'No expenses yet')))
+          : RefreshIndicator(
+              onRefresh: _loadExpenses,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _PeriodSelector(
+                    selectedPeriod: _selectedPeriod,
+                    onChanged: (period) {
+                      setState(() {
+                        _selectedPeriod = period;
+                      });
+                    },
+                    languageCode: _currentLang(),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  if (_selectedPeriod == _UsagePeriod.byYear)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _YearPickerButton(
+                        selectedYear: _selectedYear,
+                        onTap: _showYearPicker,
+                        languageCode: _currentLang(),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  _SummaryCard(
+                    title: _selectedPeriodLabel,
+                    totalAmount: _totalAmount,
+                    bottomTotal: _summaryBottomTotal,
+                    bottomLabel: _summaryBottomLabel,
+                    previousPeriodTotal: _previousPeriodTotal,
+                    comparisonLabel: _comparisonLabel,
+                    expenseCount: _filteredExpenses.length,
+                    remainingBudget: _remainingBudget,
+                    showRemaining: _relevantBudgetHistories.isNotEmpty,
+                    formatMoney: _formatMoney,
+                    languageCode: _currentLang(),
+                  ),
+                  const SizedBox(height: 16),
+                  _SectionCard(
+                    title: _t('カテゴリ別', 'By category'),
+                    children: _categoryTotals
+                        .map(
+                          (row) => _AmountListTile(
+                            label: row.label,
+                            amount: row.amount,
+                            totalAmount: _totalAmount,
+                            formatMoney: _formatMoney,
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  _SectionCard(
+                    title: _t('お店別 TOP10', 'Top stores'),
+                    children: _storeTotals
+                        .map(
+                          (row) => _AmountListTile(
+                            label: row.label,
+                            amount: row.amount,
+                            totalAmount: _totalAmount,
+                            formatMoney: _formatMoney,
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -523,9 +523,7 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             _t('記録数: $expenseCount件', '$expenseCount records'),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: Colors.black87,
-            ),
+            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.black87),
           ),
           if (hasComparison) ...[
             const SizedBox(height: 6),
@@ -535,8 +533,8 @@ class _SummaryCard extends StatelessWidget {
                 color: difference == 0
                     ? Colors.black54
                     : isIncrease
-                        ? const Color(0xFFC7511F)
-                        : const Color(0xFF2E7D32),
+                    ? const Color(0xFFC7511F)
+                    : const Color(0xFF2E7D32),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -545,8 +543,14 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               remainingBudget >= 0
-                  ? _t('$titleで余った額: ${formatMoney(remainingBudget)}', 'Left in $title: ${formatMoney(remainingBudget)}')
-                  : _t('$titleでオーバー: ${formatMoney(remainingBudget.abs())}', 'Over in $title: ${formatMoney(remainingBudget.abs())}'),
+                  ? _t(
+                      '$titleで余った額: ${formatMoney(remainingBudget)}',
+                      'Left in $title: ${formatMoney(remainingBudget)}',
+                    )
+                  : _t(
+                      '$titleでオーバー: ${formatMoney(remainingBudget.abs())}',
+                      'Over in $title: ${formatMoney(remainingBudget.abs())}',
+                    ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: remainingBudget >= 0
@@ -559,9 +563,7 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '$bottomLabel: ${formatMoney(bottomTotal)}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: Colors.black54,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
             ),
           ],
         ],
@@ -574,10 +576,7 @@ class _SectionCard extends StatelessWidget {
   final String title;
   final List<Widget> children;
 
-  const _SectionCard({
-    required this.title,
-    required this.children,
-  });
+  const _SectionCard({required this.title, required this.children});
 
   @override
   Widget build(BuildContext context) {
@@ -661,25 +660,18 @@ class _AmountListTile extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           '${ratio.toStringAsFixed(1)}%',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Colors.black54,
-          ),
+          style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
         ),
       ],
     );
   }
 }
 
-
-
 class _AmountRow {
   final String label;
   final int amount;
 
-  const _AmountRow({
-    required this.label,
-    required this.amount,
-  });
+  const _AmountRow({required this.label, required this.amount});
 }
 
 class _PeriodSelector extends StatelessWidget {
@@ -764,7 +756,6 @@ class _PeriodChip extends StatelessWidget {
     );
   }
 }
-
 
 class _YearPickerButton extends StatelessWidget {
   final int selectedYear;

@@ -11,6 +11,8 @@ import 'package:saiyome/services/expense_sync_service.dart';
 import 'package:saiyome/services/budget_setting_sync_service.dart';
 import 'package:saiyome/services/income_fixed_cost_sync_service.dart';
 import 'package:saiyome/services/budget_history_sync_service.dart';
+import 'package:saiyome/services/wishlist_sync_service.dart';
+import 'package:saiyome/services/purchase_decision_sync_service.dart';
 import 'package:saiyome/screens/backup_restore_page.dart';
 
 class PremiumPage extends StatefulWidget {
@@ -131,7 +133,10 @@ class _PremiumPageState extends State<PremiumPage> {
     });
 
     try {
-      final customerInfo = await Purchases.purchasePackage(package);
+      final purchaseResult = await Purchases.purchase(
+        PurchaseParams.package(package),
+      );
+      final customerInfo = purchaseResult.customerInfo;
       final isPremium =
           customerInfo.entitlements.active.containsKey('premium');
       debugPrint(
@@ -361,6 +366,21 @@ class _PremiumPageState extends State<PremiumPage> {
       await BudgetHistorySyncService.syncBudgetHistories(histories);
     });
     if (!historiesSucceeded) return false;
+
+    final wishlistSucceeded = await runStep(_t('欲しいもの', 'Wishlist'), () async {
+      final items = await IsarService.getWishlistItems();
+      await WishlistSyncService.syncWishlistItems(items);
+    });
+    if (!wishlistSucceeded) return false;
+
+    final decisionsSucceeded = await runStep(
+      _t('購入判断履歴', 'Purchase decision history'),
+      () async {
+        final decisions = await IsarService.getPurchaseDecisions();
+        await PurchaseDecisionSyncService.syncDecisions(decisions);
+      },
+    );
+    if (!decisionsSucceeded) return false;
 
     return true;
   }

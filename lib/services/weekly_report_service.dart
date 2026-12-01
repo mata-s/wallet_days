@@ -52,8 +52,8 @@ class WeeklyReportService {
     final currentWeekExpenses = expenses
         .where(
           (expense) =>
-              !expense.createdAt.isBefore(normalizedStart) &&
-              !expense.createdAt.isAfter(normalizedEnd),
+              !expense.effectiveSpentAt.isBefore(normalizedStart) &&
+              !expense.effectiveSpentAt.isAfter(normalizedEnd),
         )
         .toList();
 
@@ -63,8 +63,8 @@ class WeeklyReportService {
     final previousWeekExpenses = expenses
         .where(
           (expense) =>
-              !expense.createdAt.isBefore(previousStart) &&
-              !expense.createdAt.isAfter(previousEnd),
+              !expense.effectiveSpentAt.isBefore(previousStart) &&
+              !expense.effectiveSpentAt.isAfter(previousEnd),
         )
         .toList();
 
@@ -75,9 +75,16 @@ class WeeklyReportService {
         ? difference / previousTotalExpense
         : (totalExpense > 0 ? 1.0 : 0.0);
 
-    final categories = _buildCategorySummaries(currentWeekExpenses, totalExpense);
-    final topCategory = categories.isNotEmpty ? categories.first.category : null;
-    final topCategoryAmount = categories.isNotEmpty ? categories.first.amount : 0;
+    final categories = _buildCategorySummaries(
+      currentWeekExpenses,
+      totalExpense,
+    );
+    final topCategory = categories.isNotEmpty
+        ? categories.first.category
+        : null;
+    final topCategoryAmount = categories.isNotEmpty
+        ? categories.first.amount
+        : 0;
 
     return WeeklyReport(
       start: normalizedStart,
@@ -117,20 +124,23 @@ class WeeklyReportService {
     final categoryMap = <String, int>{};
 
     for (final expense in expenses) {
-      final category = expense.category.trim().isEmpty ? '未分類' : expense.category;
+      final category = expense.category.trim().isEmpty
+          ? '未分類'
+          : expense.category;
       categoryMap[category] = (categoryMap[category] ?? 0) + expense.amount;
     }
 
-    final summaries = categoryMap.entries
-        .map(
-          (entry) => WeeklyCategorySummary(
-            category: entry.key,
-            amount: entry.value,
-            ratio: totalExpense > 0 ? entry.value / totalExpense : 0,
-          ),
-        )
-        .toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final summaries =
+        categoryMap.entries
+            .map(
+              (entry) => WeeklyCategorySummary(
+                category: entry.key,
+                amount: entry.value,
+                ratio: totalExpense > 0 ? entry.value / totalExpense : 0,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount));
 
     return summaries;
   }
@@ -200,10 +210,7 @@ class WeeklyReportService {
   }
 
   static String _formatYen(int value) {
-    return '${value.toString().replaceAllMapped(
-          RegExp(r'\B(?=(\d{3})+(?!\d))'),
-          (match) => ',',
-        )}円';
+    return '${value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',')}円';
   }
 
   static String _formatDollar(int value) {

@@ -1,4 +1,4 @@
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 
 part 'expense.g.dart';
 
@@ -10,6 +10,14 @@ class Expense {
   late String storeName;
   late String category;
   late DateTime createdAt;
+
+  // Expense本体の既存Isarスキーマは変更せず、永続化は
+  // ExpenseOccurrence側で行う。既存DBを読み込んだ後にIsarServiceが設定する。
+  @ignore
+  DateTime? spentAt;
+
+  @ignore
+  DateTime get effectiveSpentAt => spentAt ?? createdAt;
 
   String? roastMessage;
   DateTime? futureLogDate;

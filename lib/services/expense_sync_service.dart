@@ -22,7 +22,6 @@ class ExpenseSyncService {
       return;
     }
 
-
     final row = {
       'user_id': userId,
       'local_id': expense.id,
@@ -30,16 +29,18 @@ class ExpenseSyncService {
       'store_name': expense.storeName,
       'category': expense.category,
       'roast_message': expense.roastMessage,
-      'created_at': expense.createdAt.toIso8601String(),
+      'created_at': expense.effectiveSpentAt.toIso8601String(),
+      'recorded_at': expense.createdAt.toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     };
 
     try {
-      _log('syncExpense start: localId=${expense.id}, storeName=${expense.storeName}, amount=${expense.amount}');
-      await _client.from('expenses').upsert(
-        row,
-        onConflict: 'user_id,local_id',
+      _log(
+        'syncExpense start: localId=${expense.id}, storeName=${expense.storeName}, amount=${expense.amount}',
       );
+      await _client
+          .from('expenses')
+          .upsert(row, onConflict: 'user_id,local_id');
       _log('syncExpense success: localId=${expense.id}');
     } catch (e) {
       _log('syncExpense failed: localId=${expense.id}, error=${_safeError(e)}');
@@ -59,7 +60,6 @@ class ExpenseSyncService {
       return;
     }
 
-
     final rows = expenses
         .map(
           (expense) => {
@@ -69,7 +69,8 @@ class ExpenseSyncService {
             'store_name': expense.storeName,
             'category': expense.category,
             'roast_message': expense.roastMessage,
-            'created_at': expense.createdAt.toIso8601String(),
+            'created_at': expense.effectiveSpentAt.toIso8601String(),
+            'recorded_at': expense.createdAt.toIso8601String(),
             'updated_at': DateTime.now().toIso8601String(),
           },
         )
@@ -77,13 +78,14 @@ class ExpenseSyncService {
 
     try {
       _log('syncExpenses start: count=${expenses.length}');
-      await _client.from('expenses').upsert(
-        rows,
-        onConflict: 'user_id,local_id',
-      );
+      await _client
+          .from('expenses')
+          .upsert(rows, onConflict: 'user_id,local_id');
       _log('syncExpenses success: count=${expenses.length}');
     } catch (e) {
-      _log('syncExpenses failed: count=${expenses.length}, error=${_safeError(e)}');
+      _log(
+        'syncExpenses failed: count=${expenses.length}, error=${_safeError(e)}',
+      );
       rethrow;
     }
   }

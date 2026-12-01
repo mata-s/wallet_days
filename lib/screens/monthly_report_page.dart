@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:saiyome/services/purchase_decision_report_service.dart';
+import 'package:saiyome/services/purchase_decision_service.dart';
 
 class MonthlyReportPage extends StatefulWidget {
   final VoidCallback? onTapDetail;
@@ -28,7 +30,6 @@ class MonthlyReportPage extends StatefulWidget {
     return '$sign$text円';
   }
 }
-
 
 class _MonthlyReportListBundle {
   final List<Map<String, dynamic>> reports;
@@ -117,7 +118,9 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
     if (userId != null) {
       final reportsResponse = await Supabase.instance.client
           .from('monthly_reports')
-          .select('period_start, period_end, total_budget, total_spent, remaining_amount, summary_text, advice_text, badges_json, rank_json, category_json')
+          .select(
+            'period_start, period_end, total_budget, total_spent, remaining_amount, summary_text, advice_text, badges_json, rank_json, category_json',
+          )
           .eq('user_id', userId)
           .order('period_start', ascending: false);
 
@@ -135,10 +138,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
       }
     }
 
-    return _MonthlyReportListBundle(
-      reports: reports,
-      profile: profile,
-    );
+    return _MonthlyReportListBundle(reports: reports, profile: profile);
   }
 
   void _goToPreviousPeriod(int reportCount) {
@@ -174,7 +174,8 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
         final isViewingLatest = safeIndex == 0;
 
         final totalBudget = (report['total_budget'] as num?)?.toInt() ?? 0;
-        final currentTitle = ((profile?['current_title'] as String?) ?? '').trim();
+        final currentTitle = ((profile?['current_title'] as String?) ?? '')
+            .trim();
         final currentTitleReason =
             ((profile?['current_title_reason'] as String?) ?? '').trim();
         final currentTitleRarity =
@@ -186,8 +187,8 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
             : 0.0;
         final summaryComment =
             (report['summary_text'] as String?)?.trim().isNotEmpty == true
-                ? report['summary_text'] as String
-                : _t('まだ月のレポートがありません。', 'No monthly report yet.');
+            ? report['summary_text'] as String
+            : _t('まだ月のレポートがありません。', 'No monthly report yet.');
         final adviceText = ((report['advice_text'] as String?) ?? '').trim();
         final badges = ((report['badges_json'] as List?) ?? const [])
             .whereType<Map>()
@@ -205,6 +206,8 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
           context,
           title: _t('月のレポート', 'Monthly report'),
           periodText: _resolvedPeriodText(report),
+          reportPeriodStart: report['period_start'] as String?,
+          reportPeriodEnd: report['period_end'] as String?,
           totalBudget: totalBudget,
           totalSpent: totalSpent,
           remaining: remaining,
@@ -239,9 +242,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
   Widget _buildLoading(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_t('月レポート', 'Monthly report')),
-      ),
+      appBar: AppBar(title: Text(_t('月レポート', 'Monthly report'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -286,9 +287,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
   Widget _buildError(BuildContext context, String error) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_t('月レポート', 'Monthly report')),
-      ),
+      appBar: AppBar(title: Text(_t('月レポート', 'Monthly report'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -303,7 +302,10 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _t('月のレポートを表示できませんでした', 'Could not display the monthly report'),
+                  _t(
+                    '月のレポートを表示できませんでした',
+                    'Could not display the monthly report',
+                  ),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -331,9 +333,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
   }) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_t('月レポート', 'Monthly report')),
-      ),
+      appBar: AppBar(title: Text(_t('月レポート', 'Monthly report'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -370,7 +370,9 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                       Row(
                         children: [
                           OutlinedButton.icon(
-                            onPressed: reportCount > 0 ? () => _goToPreviousPeriod(reportCount) : null,
+                            onPressed: reportCount > 0
+                                ? () => _goToPreviousPeriod(reportCount)
+                                : null,
                             icon: const Icon(Icons.chevron_left_rounded),
                             label: Text(_t('前の期間', 'Previous period')),
                           ),
@@ -390,7 +392,10 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        _t('この期間の月レポートはまだ作成されていません。', 'A monthly report has not been created for this period yet.'),
+                        _t(
+                          'この期間の月レポートはまだ作成されていません。',
+                          'A monthly report has not been created for this period yet.',
+                        ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: Colors.black54,
                           height: 1.5,
@@ -411,6 +416,8 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
     BuildContext context, {
     required String title,
     required String periodText,
+    required String? reportPeriodStart,
+    required String? reportPeriodEnd,
     required int totalBudget,
     required int totalSpent,
     required int remaining,
@@ -437,9 +444,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
     final hasAdvice = adviceText.isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_t('月レポート', 'Monthly report')),
-      ),
+      appBar: AppBar(title: Text(_t('月レポート', 'Monthly report'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -565,6 +570,15 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                   formatMoney: _formatMoney,
                   languageCode: _currentLang(),
                 ),
+                _PurchaseDecisionSection(
+                  key: ValueKey(
+                    '$reportPeriodStart/$reportPeriodEnd/${_currentLang()}',
+                  ),
+                  periodStart: reportPeriodStart,
+                  periodEnd: reportPeriodEnd,
+                  languageCode: _currentLang(),
+                  formatMoney: _formatMoney,
+                ),
                 if (categories.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(
@@ -588,12 +602,17 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                                 final touchedSection = response?.touchedSection;
                                 if (touchedSection == null) return;
 
-                                final touchedIndex = touchedSection.touchedSectionIndex;
-                                if (touchedIndex < 0 || touchedIndex >= categories.length) return;
+                                final touchedIndex =
+                                    touchedSection.touchedSectionIndex;
+                                if (touchedIndex < 0 ||
+                                    touchedIndex >= categories.length)
+                                  return;
 
                                 setState(() {
                                   _selectedCategoryIndex =
-                                      _selectedCategoryIndex == touchedIndex ? null : touchedIndex;
+                                      _selectedCategoryIndex == touchedIndex
+                                      ? null
+                                      : touchedIndex;
                                 });
                               },
                             ),
@@ -602,15 +621,22 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                             startDegreeOffset: -90,
                             sections: categories.map((category) {
                               final sectionIndex = categories.indexOf(category);
-                              final isSelected = _selectedCategoryIndex == sectionIndex;
-                              final amount = (category['amount'] as num?)?.toDouble() ?? 0;
-                              final ratio = (category['ratio'] as num?)?.toInt() ?? 0;
-                              final colorIndex = (category['color_index'] as num?)?.toInt() ?? 0;
+                              final isSelected =
+                                  _selectedCategoryIndex == sectionIndex;
+                              final amount =
+                                  (category['amount'] as num?)?.toDouble() ?? 0;
+                              final ratio =
+                                  (category['ratio'] as num?)?.toInt() ?? 0;
+                              final colorIndex =
+                                  (category['color_index'] as num?)?.toInt() ??
+                                  0;
 
                               return PieChartSectionData(
                                 value: amount <= 0 ? 0.01 : amount,
                                 color: _getCategoryColor(colorIndex),
-                                title: ratio >= 8 || isSelected ? '$ratio%' : '',
+                                title: ratio >= 8 || isSelected
+                                    ? '$ratio%'
+                                    : '',
                                 radius: isSelected ? 52 : 42,
                                 titleStyle: theme.textTheme.bodySmall?.copyWith(
                                   color: Colors.white,
@@ -651,23 +677,31 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                       final name = ((category['name'] as String?) ?? '').trim();
                       final amount = (category['amount'] as num?)?.toInt() ?? 0;
                       final ratio = (category['ratio'] as num?)?.toInt() ?? 0;
-                      final colorIndex = (category['color_index'] as num?)?.toInt() ?? 0;
+                      final colorIndex =
+                          (category['color_index'] as num?)?.toInt() ?? 0;
                       final color = _getCategoryColor(colorIndex);
                       final isSelected = _selectedCategoryIndex == index;
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Material(
-                          color: isSelected ? const Color(0xFFFFF8F4) : Colors.transparent,
+                          color: isSelected
+                              ? const Color(0xFFFFF8F4)
+                              : Colors.transparent,
                           borderRadius: BorderRadius.circular(14),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
                             onTap: () {
                               setState(() {
-                                _selectedCategoryIndex = isSelected ? null : index;
+                                _selectedCategoryIndex = isSelected
+                                    ? null
+                                    : index;
                               });
                             },
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 8,
+                              ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
@@ -683,19 +717,26 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      name.isEmpty ? _t('未分類', 'Uncategorized') : name,
+                                      name.isEmpty
+                                          ? _t('未分類', 'Uncategorized')
+                                          : name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodyMedium?.copyWith(
-                                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                      ),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: isSelected
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
                                     '$ratio%',
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color: isSelected ? Colors.black87 : Colors.black54,
+                                      color: isSelected
+                                          ? Colors.black87
+                                          : Colors.black54,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
@@ -705,9 +746,10 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                                     child: Text(
                                       _formatMoney(amount),
                                       textAlign: TextAlign.right,
-                                      style: theme.textTheme.bodyMedium?.copyWith(
-                                        fontWeight: FontWeight.w900,
-                                      ),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w900,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -734,16 +776,28 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                     children: badges
                         .map(
                           (badge) => _BadgeChip(
-                            title: (badge['title'] as String?)?.trim().isNotEmpty == true
+                            title:
+                                (badge['title'] as String?)
+                                        ?.trim()
+                                        .isNotEmpty ==
+                                    true
                                 ? badge['title'] as String
                                 : _t('バッヂ', 'Badge'),
-                            rarity: ((badge['rarity'] as String?) ?? 'common').trim(),
+                            rarity: ((badge['rarity'] as String?) ?? 'common')
+                                .trim(),
                             onTap: () {
-                              final title = (badge['title'] as String?)?.trim().isNotEmpty == true
+                              final title =
+                                  (badge['title'] as String?)
+                                          ?.trim()
+                                          .isNotEmpty ==
+                                      true
                                   ? badge['title'] as String
                                   : _t('バッヂ', 'Badge');
-                              final description = ((badge['description'] as String?) ?? '').trim();
-                              final reason = ((badge['reason'] as String?) ?? '').trim();
+                              final description =
+                                  ((badge['description'] as String?) ?? '')
+                                      .trim();
+                              final reason =
+                                  ((badge['reason'] as String?) ?? '').trim();
 
                               showDialog<void>(
                                 context: context,
@@ -753,34 +807,47 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                                     title: Text(title),
                                     content: Column(
                                       mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         if (description.isNotEmpty)
                                           Text(
                                             description,
-                                            style: dialogTheme.textTheme.bodyMedium?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
+                                            style: dialogTheme
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
                                           ),
-                                        if (description.isNotEmpty && reason.isNotEmpty)
+                                        if (description.isNotEmpty &&
+                                            reason.isNotEmpty)
                                           const SizedBox(height: 10),
                                         if (reason.isNotEmpty)
                                           Text(
                                             reason,
-                                            style: dialogTheme.textTheme.bodyMedium?.copyWith(
-                                              height: 1.5,
-                                            ),
+                                            style: dialogTheme
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(height: 1.5),
                                           ),
-                                        if (description.isEmpty && reason.isEmpty)
+                                        if (description.isEmpty &&
+                                            reason.isEmpty)
                                           Text(
-                                            _t('このバッヂの詳細はまだありません。', 'No details are available for this badge yet.'),
-                                            style: dialogTheme.textTheme.bodyMedium,
+                                            _t(
+                                              'このバッヂの詳細はまだありません。',
+                                              'No details are available for this badge yet.',
+                                            ),
+                                            style: dialogTheme
+                                                .textTheme
+                                                .bodyMedium,
                                           ),
                                       ],
                                     ),
                                     actions: [
                                       TextButton(
-                                        onPressed: () => Navigator.of(dialogContext).pop(),
+                                        onPressed: () =>
+                                            Navigator.of(dialogContext).pop(),
                                         child: Text(_t('閉じる', 'Close')),
                                       ),
                                     ],
@@ -862,14 +929,249 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
   }
 }
 
+class _PurchaseDecisionSection extends StatefulWidget {
+  final String? periodStart;
+  final String? periodEnd;
+  final String languageCode;
+  final String Function(int value) formatMoney;
+
+  const _PurchaseDecisionSection({
+    super.key,
+    required this.periodStart,
+    required this.periodEnd,
+    required this.languageCode,
+    required this.formatMoney,
+  });
+
+  @override
+  State<_PurchaseDecisionSection> createState() =>
+      _PurchaseDecisionSectionState();
+}
+
+class _PurchaseDecisionSectionState extends State<_PurchaseDecisionSection> {
+  late final Future<PurchaseDecisionReportSummary?> _summaryFuture =
+      _loadSummary();
+
+  Future<PurchaseDecisionReportSummary?> _loadSummary() async {
+    final start = DateTime.tryParse(widget.periodStart ?? '')?.toLocal();
+    final end = DateTime.tryParse(widget.periodEnd ?? '')?.toLocal();
+    if (start == null || end == null) return null;
+    return PurchaseDecisionReportService.load(
+      periodStart: start,
+      periodEnd: end,
+      currencyCode: PurchaseDecisionService.currencyCodeForLanguage(
+        widget.languageCode,
+      ),
+    );
+  }
+
+  String _t(String ja, String en) => widget.languageCode == 'ja' ? ja : en;
+
+  String _formatSkippedDate(DateTime date) {
+    if (widget.languageCode == 'ja') {
+      return '${date.month}月${date.day}日に見送り';
+    }
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return 'Skipped ${months[date.month - 1]} ${date.day}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PurchaseDecisionReportSummary?>(
+      future: _summaryFuture,
+      builder: (context, snapshot) {
+        final summary = snapshot.data;
+        if (summary == null || !summary.hasDecisions) {
+          return const SizedBox.shrink();
+        }
+
+        final theme = Theme.of(context);
+        final largest = summary.largestSkippedPurchase;
+        final rawName = largest?.itemName?.trim() ?? '';
+        final itemName = rawName.isEmpty
+            ? _t('商品名なし', 'Unnamed item')
+            : rawName;
+
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF8F4),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.shopping_bag_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      _t('購入判断', 'Purchase decisions'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${summary.totalDecisionCount}${_t('回', '')}',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        _t('買う前に検討', 'considered before buying'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.black54,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _DecisionCount(
+                        count: summary.purchasedCount,
+                        label: _t('購入', 'Bought'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _DecisionCount(
+                        count: summary.skippedCount,
+                        label: _t('見送り', 'Skipped'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (summary.hasSkippedAmount) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    widget.formatMoney(summary.skippedAmount),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    _t('購入を見送った金額', 'Amount of purchases skipped'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.black54,
+                    ),
+                  ),
+                ],
+                if (largest != null) ...[
+                  const SizedBox(height: 16),
+                  const Divider(height: 1),
+                  const SizedBox(height: 14),
+                  Text(
+                    _t('今月いちばん大きな見送り', 'Biggest purchase skipped'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.black54,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    itemName,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    widget.formatMoney(largest.amount),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _formatSkippedDate(largest.createdAt),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.black54,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DecisionCount extends StatelessWidget {
+  final int count;
+  final String label;
+
+  const _DecisionCount({required this.count, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Text(
+            '$count',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Colors.black54,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MetricCard extends StatelessWidget {
   final String label;
   final String value;
 
-  const _MetricCard({
-    required this.label,
-    required this.value,
-  });
+  const _MetricCard({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -886,9 +1188,7 @@ class _MetricCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: Colors.black54,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
           ),
           const SizedBox(height: 6),
           Text(
@@ -1025,6 +1325,7 @@ class _BadgeChip extends StatelessWidget {
     );
   }
 }
+
 class _RankCard extends StatelessWidget {
   final String rankLabel;
   final int currentStreak;
@@ -1087,9 +1388,21 @@ class _RankCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _MiniInfoChip(label: _t('達成', 'Cleared'), value: _t('$achievedCount/$totalCount回', '$achievedCount/$totalCount')),
-              _MiniInfoChip(label: _t('連続', 'Streak'), value: _t('${currentStreak}回', '$currentStreak')),
-              _MiniInfoChip(label: _t('最高', 'Best'), value: _t('${bestStreak}回', '$bestStreak')),
+              _MiniInfoChip(
+                label: _t('達成', 'Cleared'),
+                value: _t(
+                  '$achievedCount/$totalCount回',
+                  '$achievedCount/$totalCount',
+                ),
+              ),
+              _MiniInfoChip(
+                label: _t('連続', 'Streak'),
+                value: _t('${currentStreak}回', '$currentStreak'),
+              ),
+              _MiniInfoChip(
+                label: _t('最高', 'Best'),
+                value: _t('${bestStreak}回', '$bestStreak'),
+              ),
             ],
           ),
         ],
@@ -1102,10 +1415,7 @@ class _MiniInfoChip extends StatelessWidget {
   final String label;
   final String value;
 
-  const _MiniInfoChip({
-    required this.label,
-    required this.value,
-  });
+  const _MiniInfoChip({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -1138,6 +1448,7 @@ class _MiniInfoChip extends StatelessWidget {
     );
   }
 }
+
 class _TitleCard extends StatelessWidget {
   final String title;
   final String reason;
@@ -1224,9 +1535,7 @@ class _TitleCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     reason,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      height: 1.6,
-                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
                   ),
                 ],
               ],

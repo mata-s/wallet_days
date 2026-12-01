@@ -19,7 +19,9 @@ class ThousandsFormatter extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final digitsOnly = newValue.text.replaceAll(',', '');
 
     if (digitsOnly.isEmpty) {
@@ -71,7 +73,14 @@ class _BudgetPageState extends State<BudgetPage> {
   Map<String, List<String>> _badgeGroups() {
     return {
       _t('食費・飲食', 'Food & drinks'): ['🍚', '🍜', '☕️', '🍔', '🍺', '🍰'],
-      _t('買い物・生活', 'Shopping & daily life'): ['🏪', '🛒', '🧻', '🧴', '👕', '💄'],
+      _t('買い物・生活', 'Shopping & daily life'): [
+        '🏪',
+        '🛒',
+        '🧻',
+        '🧴',
+        '👕',
+        '💄',
+      ],
       _t('移動・住まい', 'Transport & home'): ['🚃', '🚗', '⛽️', '🏠', '💡', '📱'],
       _t('健康・美容', 'Health & beauty'): ['💊', '💇‍♀️'],
       _t('趣味・娯楽', 'Hobbies & fun'): ['🎮', '🎬', '🎵', '📚', '🎨', '🎯'],
@@ -142,26 +151,21 @@ class _BudgetPageState extends State<BudgetPage> {
 
   List<TextInputFormatter> _moneyInputFormatters() {
     if (_currentLang() == 'ja') {
-      return [
-        FilteringTextInputFormatter.digitsOnly,
-        ThousandsFormatter(),
-      ];
+      return [FilteringTextInputFormatter.digitsOnly, ThousandsFormatter()];
     }
 
     return [DecimalMoneyFormatter()];
   }
 
   void _formatMoneyControllerOnBlur(TextEditingController controller) {
-  if (_currentLang() == 'ja') return;
+    if (_currentLang() == 'ja') return;
 
-  final amount = _parseMoneyInput(controller.text);
-  controller.text = _formatMoneyInput(amount);
-}
+    final amount = _parseMoneyInput(controller.text);
+    controller.text = _formatMoneyInput(amount);
+  }
 
-  final TextEditingController _totalBudgetController =
-      TextEditingController();
-  final TextEditingController _extraAmountController =
-      TextEditingController();
+  final TextEditingController _totalBudgetController = TextEditingController();
+  final TextEditingController _extraAmountController = TextEditingController();
 
   final List<Map<String, dynamic>> _categoryControllers = [
     {
@@ -177,135 +181,140 @@ class _BudgetPageState extends State<BudgetPage> {
   DateTime? _currentOpenPeriodStart;
   int _manualBudgetBuffer = 0;
   int _usableBudgetBase = 0;
-  
+
   Future<bool> _isPremiumUser() async {
-  try {
-    final customerInfo = await Purchases.getCustomerInfo();
-    return customerInfo.entitlements.active.containsKey('premium');
-  } catch (_) {
-    return false;
+    try {
+      final customerInfo = await Purchases.getCustomerInfo();
+      return customerInfo.entitlements.active.containsKey('premium');
+    } catch (_) {
+      return false;
+    }
   }
-}
 
   @override
-void initState() {
-  super.initState();
-  _loadLanguagePreference();
-  _loadBudgetSetting();
-  _loadIncomeFixedCostSetting();
-}
-
-Future<void> _loadBudgetSetting() async {
-  final budgetSetting = await IsarService.getBudgetSetting();
-  print('[BudgetPage] load budgetSetting exists=${budgetSetting != null}');
-  print('[BudgetPage] load cycleStartDay=${budgetSetting?.cycleStartDay}');
-  print('[BudgetPage] load pendingCycleStartDay=${budgetSetting?.pendingCycleStartDay}');
-  if (!mounted) return;
-  DateTime? currentOpenPeriodStart;
-  if (budgetSetting?.currentBudgetHistoryLocalId != null) {
-    final currentHistory = await IsarService.getBudgetHistoryById(
-      budgetSetting!.currentBudgetHistoryLocalId!,
-    );
-    currentOpenPeriodStart = currentHistory?.startDate;
+  void initState() {
+    super.initState();
+    _loadLanguagePreference();
+    _loadBudgetSetting();
+    _loadIncomeFixedCostSetting();
   }
 
-  if (currentOpenPeriodStart == null) {
-    final now = getNow();
-    final histories = await IsarService.getBudgetHistories();
-    for (final history in histories) {
-      if (!now.isBefore(history.startDate) && now.isBefore(history.endDate)) {
-        currentOpenPeriodStart = history.startDate;
-        break;
+  Future<void> _loadBudgetSetting() async {
+    final budgetSetting = await IsarService.getBudgetSetting();
+    print('[BudgetPage] load budgetSetting exists=${budgetSetting != null}');
+    print('[BudgetPage] load cycleStartDay=${budgetSetting?.cycleStartDay}');
+    print(
+      '[BudgetPage] load pendingCycleStartDay=${budgetSetting?.pendingCycleStartDay}',
+    );
+    if (!mounted) return;
+    DateTime? currentOpenPeriodStart;
+    if (budgetSetting?.currentBudgetHistoryLocalId != null) {
+      final currentHistory = await IsarService.getBudgetHistoryById(
+        budgetSetting!.currentBudgetHistoryLocalId!,
+      );
+      currentOpenPeriodStart = currentHistory?.startDate;
+    }
+
+    if (currentOpenPeriodStart == null) {
+      final now = getNow();
+      final histories = await IsarService.getBudgetHistories();
+      for (final history in histories) {
+        if (!now.isBefore(history.startDate) && now.isBefore(history.endDate)) {
+          currentOpenPeriodStart = history.startDate;
+          break;
+        }
       }
     }
-  }
-  if (budgetSetting == null) {
+    if (budgetSetting == null) {
+      setState(() {
+        _cycleStartDay = 1;
+        _currentOpenPeriodStart = currentOpenPeriodStart;
+      });
+      return;
+    }
+
+    for (final item in _categoryControllers) {
+      (item['nameController'] as TextEditingController).dispose();
+      (item['budgetController'] as TextEditingController).dispose();
+    }
+    _categoryControllers.clear();
+
+    _totalBudgetController.text = _formatMoneyInput(budgetSetting.totalBudget);
+
+    _useCategoryBudget = budgetSetting.useCategoryBudget;
+    _manualBudgetBuffer =
+        (budgetSetting.totalBudget -
+                budgetSetting.categories.fold<int>(
+                  0,
+                  (sum, category) => sum + category.budget,
+                ))
+            .clamp(0, 1 << 30);
+    _extraAmountController.text = _formatMoneyInput(_manualBudgetBuffer);
+
+    _cycleStartDay = budgetSetting.cycleStartDay == 0
+        ? 1
+        : budgetSetting.cycleStartDay;
+
+    if (budgetSetting.categories.isEmpty) {
+      _categoryControllers.add({
+        'nameController': TextEditingController(),
+        'budgetController': TextEditingController(),
+        'badge': _defaultCategoryBadge(),
+      });
+    } else {
+      for (final category in budgetSetting.categories) {
+        _categoryControllers.add({
+          'nameController': TextEditingController(text: category.name),
+          'budgetController': TextEditingController(
+            text: _formatMoneyInput(category.budget),
+          ),
+          'badge': category.badge,
+        });
+      }
+    }
+
     setState(() {
-      _cycleStartDay = 1;
       _currentOpenPeriodStart = currentOpenPeriodStart;
     });
-    return;
   }
 
-  for (final item in _categoryControllers) {
-    (item['nameController'] as TextEditingController).dispose();
-    (item['budgetController'] as TextEditingController).dispose();
-  }
-  _categoryControllers.clear();
+  Future<void> _loadIncomeFixedCostSetting() async {
+    final setting = await IsarService.getIncomeFixedCostSetting();
+    if (!mounted) return;
 
-  _totalBudgetController.text = _formatMoneyInput(budgetSetting.totalBudget);
-
-  _useCategoryBudget = budgetSetting.useCategoryBudget;
-  _manualBudgetBuffer = (budgetSetting.totalBudget -
-          budgetSetting.categories.fold<int>(
-            0,
-            (sum, category) => sum + category.budget,
-          ))
-      .clamp(0, 1 << 30);
-  _extraAmountController.text = _formatMoneyInput(_manualBudgetBuffer);
-
-  _cycleStartDay =
-      budgetSetting.cycleStartDay == 0 ? 1 : budgetSetting.cycleStartDay;
-
-  if (budgetSetting.categories.isEmpty) {
-    _categoryControllers.add({
-      'nameController': TextEditingController(),
-      'budgetController': TextEditingController(),
-      'badge': _defaultCategoryBadge(),
-    });
-  } else {
-    for (final category in budgetSetting.categories) {
-      _categoryControllers.add({
-        'nameController': TextEditingController(text: category.name),
-        'budgetController': TextEditingController(
-          text: _formatMoneyInput(category.budget),
-        ),
-        'badge': category.badge,
-      });
-    }
-  }
-
-  setState(() {
-    _currentOpenPeriodStart = currentOpenPeriodStart;
-  });
-}
-
-Future<void> _loadIncomeFixedCostSetting() async {
-  final setting = await IsarService.getIncomeFixedCostSetting();
-  if (!mounted) return;
-
-  setState(() {
-    if (setting == null) {
-      _usableBudgetBase = 0;
-    } else {
-      _usableBudgetBase = setting.income - setting.fixedCostTotal;
-      if (_usableBudgetBase < 0) {
+    setState(() {
+      if (setting == null) {
         _usableBudgetBase = 0;
+      } else {
+        _usableBudgetBase = setting.income - setting.fixedCostTotal;
+        if (_usableBudgetBase < 0) {
+          _usableBudgetBase = 0;
+        }
       }
-    }
-  });
-}
-
-DateTime _currentPeriodStart(DateTime now) {
-  final startDay = _cycleStartDay.clamp(1, 28);
-  if (now.day >= startDay) {
-    return DateTime(now.year, now.month, startDay);
+    });
   }
-  return DateTime(now.year, now.month - 1, startDay);
-}
 
-// DateTime _currentPeriodEnd(DateTime periodStart) {
-//   return DateTime(
-//     periodStart.year,
-//     periodStart.month + 1,
-//     periodStart.day,
-//   ).subtract(const Duration(days: 1));
-// }
+  DateTime _currentPeriodStart(DateTime now) {
+    final startDay = _cycleStartDay.clamp(1, 28);
+    if (now.day >= startDay) {
+      return DateTime(now.year, now.month, startDay);
+    }
+    return DateTime(now.year, now.month - 1, startDay);
+  }
+
+  // DateTime _currentPeriodEnd(DateTime periodStart) {
+  //   return DateTime(
+  //     periodStart.year,
+  //     periodStart.month + 1,
+  //     periodStart.day,
+  //   ).subtract(const Duration(days: 1));
+  // }
 
   int get _categoryBudgetSum {
     int total = 0;
     for (final item in _categoryControllers) {
-      final budgetController = item['budgetController'] as TextEditingController;
+      final budgetController =
+          item['budgetController'] as TextEditingController;
       total += _parseMoneyInput(budgetController.text);
     }
     return total;
@@ -322,7 +331,7 @@ DateTime _currentPeriodStart(DateTime now) {
   bool get _isOverUsableBudget {
     return _hasUsableBudgetBase && _remainingUsableBudget < 0;
   }
-  
+
   bool get _hasUsableBudgetBase {
     return _usableBudgetBase > 0;
   }
@@ -349,7 +358,9 @@ DateTime _currentPeriodStart(DateTime now) {
     _totalBudgetController.text = _formatMoneyInput(nextTotal);
   }
 
-  void _syncTotalBudgetWithCategorySum({bool preserveCurrentDifference = true}) {
+  void _syncTotalBudgetWithCategorySum({
+    bool preserveCurrentDifference = true,
+  }) {
     if (!_useCategoryBudget) return;
 
     if (preserveCurrentDifference) {
@@ -371,12 +382,14 @@ DateTime _currentPeriodStart(DateTime now) {
     super.dispose();
   }
 
-  Future<void> _saveBudget() async  {
+  Future<void> _saveBudget() async {
     final totalBudgetText = _totalBudgetController.text.trim();
 
     if (!_useCategoryBudget && totalBudgetText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_t('全体予算を入力してください', 'Enter your total budget.'))),
+        SnackBar(
+          content: Text(_t('全体予算を入力してください', 'Enter your total budget.')),
+        ),
       );
       return;
     }
@@ -385,7 +398,8 @@ DateTime _currentPeriodStart(DateTime now) {
 
     for (final item in _categoryControllers) {
       final nameController = item['nameController'] as TextEditingController;
-      final budgetController = item['budgetController'] as TextEditingController;
+      final budgetController =
+          item['budgetController'] as TextEditingController;
       final badge = item['badge'] as String;
 
       final name = nameController.text.trim();
@@ -400,44 +414,48 @@ DateTime _currentPeriodStart(DateTime now) {
 
       if (isNameEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_t('カテゴリー名を入力してください', 'Enter a category name.'))),
+          SnackBar(
+            content: Text(_t('カテゴリー名を入力してください', 'Enter a category name.')),
+          ),
         );
         return;
       }
 
       if (isBudgetEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_t('「$name」の予算を入力してください', 'Enter a budget for "$name".'))),
+          SnackBar(
+            content: Text(
+              _t('「$name」の予算を入力してください', 'Enter a budget for "$name".'),
+            ),
+          ),
         );
         return;
       }
 
-      validCategories.add({
-        'name': name,
-        'budget': budgetText,
-        'badge': badge,
-      });
+      validCategories.add({'name': name, 'budget': budgetText, 'badge': badge});
     }
 
-final totalBudget = _parseMoneyInput(totalBudgetText);
+    final totalBudget = _parseMoneyInput(totalBudgetText);
 
-final budgetSetting = BudgetSetting()
-  ..totalBudget = totalBudget
-  ..useCategoryBudget = _useCategoryBudget
-  ..cycleStartDay = _cycleStartDay
-  ..pendingCycleStartDay = null
-  ..updatedAt = DateTime.now();
+    final budgetSetting = BudgetSetting()
+      ..totalBudget = totalBudget
+      ..useCategoryBudget = _useCategoryBudget
+      ..cycleStartDay = _cycleStartDay
+      ..pendingCycleStartDay = null
+      ..updatedAt = DateTime.now();
 
-print('[BudgetPage] save selectedCycleStartDay=$_cycleStartDay');
-print('[BudgetPage] save cycleStartDay=${budgetSetting.cycleStartDay}');
-print('[BudgetPage] save pendingCycleStartDay=${budgetSetting.pendingCycleStartDay}');
+    print('[BudgetPage] save selectedCycleStartDay=$_cycleStartDay');
+    print('[BudgetPage] save cycleStartDay=${budgetSetting.cycleStartDay}');
+    print(
+      '[BudgetPage] save pendingCycleStartDay=${budgetSetting.pendingCycleStartDay}',
+    );
 
-budgetSetting.categories = validCategories.map((e) {
-  return BudgetCategory()
-    ..name = e['name'] ?? ''
-    ..budget = _parseMoneyInput(e['budget'] ?? '0')
-    ..badge = e['badge'] ?? '✨';
-}).toList();
+    budgetSetting.categories = validCategories.map((e) {
+      return BudgetCategory()
+        ..name = e['name'] ?? ''
+        ..budget = _parseMoneyInput(e['budget'] ?? '0')
+        ..badge = e['badge'] ?? '✨';
+    }).toList();
 
     final now = getNow();
 
@@ -471,8 +489,8 @@ budgetSetting.categories = validCategories.map((e) {
     final expenses = await IsarService.getExpenses();
     final recalculatedTotalExpense = expenses
         .where((expense) {
-          return !expense.createdAt.isBefore(periodStart) &&
-              expense.createdAt.isBefore(periodEnd);
+          return !expense.effectiveSpentAt.isBefore(periodStart) &&
+              expense.effectiveSpentAt.isBefore(periodEnd);
         })
         .fold<int>(0, (sum, expense) => sum + expense.amount);
 
@@ -516,36 +534,37 @@ budgetSetting.categories = validCategories.map((e) {
         })
         .toList();
 
-    final widgetDangerCategories = widgetCategoryCandidates
-        .where((category) {
+    final widgetDangerCategories =
+        widgetCategoryCandidates.where((category) {
           final remaining = category['remaining'] as int;
           final usageRate = category['usageRate'] as double;
           return remaining < 0 || usageRate >= 0.75;
-        })
-        .toList()
-      ..sort((a, b) {
-        final aRemaining = a['remaining'] as int;
-        final bRemaining = b['remaining'] as int;
-        final aUsageRate = a['usageRate'] as double;
-        final bUsageRate = b['usageRate'] as double;
+        }).toList()..sort((a, b) {
+          final aRemaining = a['remaining'] as int;
+          final bRemaining = b['remaining'] as int;
+          final aUsageRate = a['usageRate'] as double;
+          final bUsageRate = b['usageRate'] as double;
 
-        final byRemaining = aRemaining.compareTo(bRemaining);
-        if (byRemaining != 0) return byRemaining;
+          final byRemaining = aRemaining.compareTo(bRemaining);
+          if (byRemaining != 0) return byRemaining;
 
-        return bUsageRate.compareTo(aUsageRate);
-      });
+          return bUsageRate.compareTo(aUsageRate);
+        });
 
     final widgetCategories = <Map<String, dynamic>>[
       ...widgetDangerCategories.take(2),
     ];
 
     if (widgetCategories.length < 2) {
-      final randomNormalCategories = widgetCategoryCandidates
-          .where((category) => !widgetCategories.any(
-                (selected) => selected['name'] == category['name'],
-              ))
-          .toList()
-        ..shuffle(Random());
+      final randomNormalCategories =
+          widgetCategoryCandidates
+              .where(
+                (category) => !widgetCategories.any(
+                  (selected) => selected['name'] == category['name'],
+                ),
+              )
+              .toList()
+            ..shuffle(Random());
 
       widgetCategories.addAll(
         randomNormalCategories.take(2 - widgetCategories.length),
@@ -599,7 +618,10 @@ budgetSetting.categories = validCategories.map((e) {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -626,7 +648,10 @@ budgetSetting.categories = validCategories.map((e) {
                       },
                       child: Text(
                         _t('決定', 'Done'),
-                        style: const TextStyle(fontSize: 16, color: Colors.blue),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: Colors.blue,
+                        ),
                       ),
                     ),
                   ],
@@ -670,7 +695,11 @@ budgetSetting.categories = validCategories.map((e) {
     if (_currentOpenPeriodStart != null) {
       final start = _currentOpenPeriodStart!;
       final nextMonth = DateTime(start.year, start.month + 1);
-      final endExclusive = DateTime(nextMonth.year, nextMonth.month, safeStartDay);
+      final endExclusive = DateTime(
+        nextMonth.year,
+        nextMonth.month,
+        safeStartDay,
+      );
       return (
         start: start,
         end: endExclusive.subtract(const Duration(days: 1)),
@@ -682,10 +711,7 @@ budgetSetting.categories = validCategories.map((e) {
         : DateTime(now.year, now.month - 1, safeStartDay);
     final endExclusive = DateTime(start.year, start.month + 1, start.day);
 
-    return (
-      start: start,
-      end: endExclusive.subtract(const Duration(days: 1)),
-    );
+    return (start: start, end: endExclusive.subtract(const Duration(days: 1)));
   }
 
   Widget _buildStartDayCard(ThemeData theme) {
@@ -714,9 +740,7 @@ budgetSetting.categories = validCategories.map((e) {
               '現在の集計期間をこの開始日に合わせて更新します',
               'Update your current period based on this start day',
             ),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: Colors.black54,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
           ),
           const SizedBox(height: 4),
           Text(
@@ -744,7 +768,10 @@ budgetSetting.categories = validCategories.map((e) {
                 children: [
                   Expanded(
                     child: Text(
-                      _t('毎月 $_cycleStartDay 日から', 'From day $_cycleStartDay each month'),
+                      _t(
+                        '毎月 $_cycleStartDay 日から',
+                        'From day $_cycleStartDay each month',
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -778,9 +805,7 @@ budgetSetting.categories = validCategories.map((e) {
           const SizedBox(height: 4),
           Text(
             _t('使えるお金の前提', 'Base for your budget'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: Colors.black54,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
           ),
           const SizedBox(height: 8),
           InkWell(
@@ -790,9 +815,7 @@ budgetSetting.categories = validCategories.map((e) {
 
               final result = await Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const IncomeFixedCostPage(),
-                ),
+                MaterialPageRoute(builder: (_) => const IncomeFixedCostPage()),
               );
 
               if (!mounted) return;
@@ -807,10 +830,7 @@ budgetSetting.categories = validCategories.map((e) {
             borderRadius: BorderRadius.circular(12),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               decoration: BoxDecoration(
                 color: const Color(0xFFF8F9FC),
                 borderRadius: BorderRadius.circular(12),
@@ -842,7 +862,7 @@ budgetSetting.categories = validCategories.map((e) {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-  return Scaffold(
+    return Scaffold(
       appBar: AppBar(
         centerTitle: true,
         title: Text(_t('予算設定', 'Budget settings')),
@@ -864,126 +884,132 @@ budgetSetting.categories = validCategories.map((e) {
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
             ),
-child: Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    Text(
-      _t('今月の全体予算', 'Monthly budget'),
-      style: theme.textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-    const SizedBox(height: 6),
-    Text(
-      _t(
-        'カテゴリを振り分ける前に、今月の上限を決めます。',
-        'Set your monthly limit before assigning categories.',
-      ),
-      style: theme.textTheme.bodyMedium?.copyWith(
-        color: Colors.black54,
-        height: 1.4,
-      ),
-    ),
-    const SizedBox(height: 12),
-    if (_hasUsableBudgetBase) ...[
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8F9FC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFEDEDED)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _t('今月の使える予算', 'Monthly budget'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: Colors.black54,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _formatMoneyDisplay(_usableBudgetBase),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_isOverUsableBudget) ...[
-                  const Icon(
-                    Icons.warning_amber_rounded,
-                    size: 16,
-                    color: Colors.red,
-                  ),
-                  const SizedBox(width: 4),
-                ],
                 Text(
-                  _isOverUsableBudget
-                      ? _t('予算オーバー', 'Over budget')
-                      : _t('あと使える金額', 'Left to spend'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: _isOverUsableBudget ? Colors.red : Colors.black54,
-                    fontWeight: FontWeight.w700,
+                  _t('今月の全体予算', 'Monthly budget'),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _t(
+                    'カテゴリを振り分ける前に、今月の上限を決めます。',
+                    'Set your monthly limit before assigning categories.',
+                  ),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.black54,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_hasUsableBudgetBase) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8F9FC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFEDEDED)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _t('今月の使える予算', 'Monthly budget'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.black54,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _formatMoneyDisplay(_usableBudgetBase),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            if (_isOverUsableBudget) ...[
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 16,
+                                color: Colors.red,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              _isOverUsableBudget
+                                  ? _t('予算オーバー', 'Over budget')
+                                  : _t('あと使える金額', 'Left to spend'),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: _isOverUsableBudget
+                                    ? Colors.red
+                                    : Colors.black54,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _remainingUsableBudget >= 0
+                              ? _formatMoneyDisplay(_remainingUsableBudget)
+                              : '-${_formatMoneyDisplay(_remainingUsableBudget.abs())}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: _remainingUsableBudget < 0
+                                ? Colors.red
+                                : Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Focus(
+                  onFocusChange: (hasFocus) {
+                    if (!hasFocus) {
+                      _formatMoneyControllerOnBlur(_totalBudgetController);
+                    }
+                  },
+                  child: TextField(
+                    controller: _totalBudgetController,
+                    keyboardType: TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _moneyInputFormatters(),
+                    onChanged: (_) {
+                      if (!_useCategoryBudget) {
+                        setState(() {});
+                        return;
+                      }
+                      setState(() {
+                        _syncExtraAmountFromTotalBudget();
+                      });
+                    },
+                    decoration: InputDecoration(
+                      labelText: _t('予算', 'Budget'),
+                      hintText: _t('50,000', '2,000.00'),
+                      suffixText: _currentLang() == 'ja' ? '円' : null,
+                      prefixText: _currentLang() == 'ja' ? null : '\$',
+                      border: const OutlineInputBorder(),
+                      helperText: _useCategoryBudget
+                          ? _t(
+                              'カテゴリ合計 ${_formatMoneyDisplay(_categoryBudgetSum)} を反映中',
+                              'Category total: ${_formatMoneyDisplay(_categoryBudgetSum)}',
+                            )
+                          : null,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              _remainingUsableBudget >= 0
-                  ? _formatMoneyDisplay(_remainingUsableBudget)
-                  : '-${_formatMoneyDisplay(_remainingUsableBudget.abs())}',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: _remainingUsableBudget < 0 ? Colors.red : Colors.black87,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 12),
-    ],
-    Focus(
-      onFocusChange: (hasFocus) {
-        if (!hasFocus) {
-          _formatMoneyControllerOnBlur(_totalBudgetController);
-        }
-      },
-      child: TextField(
-        controller: _totalBudgetController,
-        keyboardType: TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: _moneyInputFormatters(),
-        onChanged: (_) {
-          if (!_useCategoryBudget) {
-            setState(() {});
-            return;
-          }
-          setState(() {
-            _syncExtraAmountFromTotalBudget();
-          });
-        },
-        decoration: InputDecoration(
-          labelText: _t('予算', 'Budget'),
-          hintText: _t('50,000', '2,000.00'),
-          suffixText: _currentLang() == 'ja' ? '円' : null,
-          prefixText: _currentLang() == 'ja' ? null : '\$',
-          border: const OutlineInputBorder(),
-          helperText: _useCategoryBudget
-              ? _t(
-                  'カテゴリ合計 ${_formatMoneyDisplay(_categoryBudgetSum)} を反映中',
-                  'Category total: ${_formatMoneyDisplay(_categoryBudgetSum)}',
-                )
-              : null,
-        ),
-      ),
-    ),
-  ],
-),
           ),
           const SizedBox(height: 16),
           Container(
@@ -1014,8 +1040,10 @@ child: Column(
                 if (_useCategoryBudget) ...[
                   const SizedBox(height: 8),
                   ..._categoryControllers.map((item) {
-                    final nameController = item['nameController'] as TextEditingController;
-                    final budgetController = item['budgetController'] as TextEditingController;
+                    final nameController =
+                        item['nameController'] as TextEditingController;
+                    final budgetController =
+                        item['budgetController'] as TextEditingController;
                     final badge = item['badge'] as String;
                     final isNarrow = MediaQuery.of(context).size.width <= 380;
 
@@ -1035,13 +1063,17 @@ child: Column(
                               InkWell(
                                 onTap: () async {
                                   FocusScope.of(context).unfocus();
-                                  FocusScope.of(context).requestFocus(FocusNode());
+                                  FocusScope.of(
+                                    context,
+                                  ).requestFocus(FocusNode());
 
                                   final selected = await showDialog<String>(
                                     context: context,
                                     builder: (context) {
                                       return AlertDialog(
-                                        title: Text(_t('バッジを選択', 'Select badge')),
+                                        title: Text(
+                                          _t('バッジを選択', 'Select badge'),
+                                        ),
                                         content: SizedBox(
                                           width: double.maxFinite,
                                           child: SingleChildScrollView(
@@ -1049,47 +1081,74 @@ child: Column(
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               mainAxisSize: MainAxisSize.min,
-                                              children: _badgeGroups().entries.map((entry) {
+                                              children: _badgeGroups().entries.map((
+                                                entry,
+                                              ) {
                                                 return Padding(
-                                                  padding: const EdgeInsets.only(bottom: 16),
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        bottom: 16,
+                                                      ),
                                                   child: Column(
                                                     crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
                                                       Text(
                                                         entry.key,
                                                         style: const TextStyle(
                                                           fontSize: 14,
-                                                          fontWeight: FontWeight.w700,
+                                                          fontWeight:
+                                                              FontWeight.w700,
                                                         ),
                                                       ),
-                                                      const SizedBox(height: 10),
+                                                      const SizedBox(
+                                                        height: 10,
+                                                      ),
                                                       Wrap(
                                                         spacing: 12,
                                                         runSpacing: 12,
-                                                        children: entry.value.map((emoji) {
+                                                        children: entry.value.map((
+                                                          emoji,
+                                                        ) {
                                                           return GestureDetector(
                                                             onTap: () =>
-                                                                Navigator.pop(context, emoji),
+                                                                Navigator.pop(
+                                                                  context,
+                                                                  emoji,
+                                                                ),
                                                             child: Container(
                                                               width: 52,
                                                               height: 52,
-                                                              alignment: Alignment.center,
+                                                              alignment:
+                                                                  Alignment
+                                                                      .center,
                                                               decoration: BoxDecoration(
-                                                                color: emoji == badge
-                                                                    ? const Color(0xFFFFF1EA)
-                                                                    : Colors.white,
+                                                                color:
+                                                                    emoji ==
+                                                                        badge
+                                                                    ? const Color(
+                                                                        0xFFFFF1EA,
+                                                                      )
+                                                                    : Colors
+                                                                          .white,
                                                                 borderRadius:
-                                                                    BorderRadius.circular(16),
+                                                                    BorderRadius.circular(
+                                                                      16,
+                                                                    ),
                                                                 border: Border.all(
-                                                                  color:
-                                                                      const Color(0xFFE0E0E0),
+                                                                  color: const Color(
+                                                                    0xFFE0E0E0,
+                                                                  ),
                                                                 ),
                                                               ),
                                                               child: Text(
                                                                 emoji,
-                                                                style: const TextStyle(
-                                                                    fontSize: 24),
+                                                                style:
+                                                                    const TextStyle(
+                                                                      fontSize:
+                                                                          24,
+                                                                    ),
                                                               ),
                                                             ),
                                                           );
@@ -1104,7 +1163,8 @@ child: Column(
                                         ),
                                         actions: [
                                           TextButton(
-                                            onPressed: () => Navigator.pop(context),
+                                            onPressed: () =>
+                                                Navigator.pop(context),
                                             child: Text(_t('閉じる', 'Close')),
                                           ),
                                         ],
@@ -1180,24 +1240,28 @@ child: Column(
                               }
                             },
                             child: TextField(
-                            controller: budgetController,
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: _moneyInputFormatters(),
-                            onChanged: (_) {
-                              setState(() {
-                                _syncTotalBudgetWithCategorySum(
-                                  preserveCurrentDifference: false,
-                                );
-                              });
-                            },
-                            decoration: InputDecoration(
-                              labelText: _t('予算', 'Budget'),
-                              hintText: _t('2,000', '100.00'),
-                              suffixText: _currentLang() == 'ja' ? '円' : null,
-                              prefixText: _currentLang() == 'ja' ? null : '\$',
-                              border: const OutlineInputBorder(),
+                              controller: budgetController,
+                              keyboardType: TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              inputFormatters: _moneyInputFormatters(),
+                              onChanged: (_) {
+                                setState(() {
+                                  _syncTotalBudgetWithCategorySum(
+                                    preserveCurrentDifference: false,
+                                  );
+                                });
+                              },
+                              decoration: InputDecoration(
+                                labelText: _t('予算', 'Budget'),
+                                hintText: _t('2,000', '100.00'),
+                                suffixText: _currentLang() == 'ja' ? '円' : null,
+                                prefixText: _currentLang() == 'ja'
+                                    ? null
+                                    : '\$',
+                                border: const OutlineInputBorder(),
+                              ),
                             ),
-                          ),
                           ),
                           if (isNarrow) ...[
                             const SizedBox(height: 8),
@@ -1221,8 +1285,11 @@ child: Column(
                                     );
                                   });
                                 },
-                                icon: const Icon(Icons.delete_outline, size: 18),
-                                label: Text(_t('削除', 'Delete'))
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                ),
+                                label: Text(_t('削除', 'Delete')),
                               ),
                             ),
                           ],
@@ -1275,12 +1342,16 @@ child: Column(
                         Focus(
                           onFocusChange: (hasFocus) {
                             if (!hasFocus) {
-                              _formatMoneyControllerOnBlur(_extraAmountController);
+                              _formatMoneyControllerOnBlur(
+                                _extraAmountController,
+                              );
                             }
                           },
                           child: TextField(
                             controller: _extraAmountController,
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             inputFormatters: _moneyInputFormatters(),
                             onChanged: (_) {
                               if (!_useCategoryBudget) return;
@@ -1317,7 +1388,8 @@ child: Column(
       bottomNavigationBar: MediaQuery.of(context).viewInsets.bottom > 0
           ? Padding(
               padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).viewInsets.bottom),
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
               child: Container(
                 height: 44,
                 color: Colors.grey[100],

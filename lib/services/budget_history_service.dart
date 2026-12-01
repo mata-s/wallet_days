@@ -8,7 +8,9 @@ import 'package:saiyome/utils/time_provider.dart';
 import 'package:saiyome/services/budget_setting_sync_service.dart';
 
 class BudgetHistoryService {
-  static Future<BudgetHistory?> _findPreviousHistory(BudgetHistory current) async {
+  static Future<BudgetHistory?> _findPreviousHistory(
+    BudgetHistory current,
+  ) async {
     final histories = await IsarService.getBudgetHistories();
 
     final previousCandidates = histories.where((history) {
@@ -43,106 +45,112 @@ class BudgetHistoryService {
     await IsarService.saveBudgetHistory(history);
   }
 
-static Future<void> syncIfNeeded({
-  required int cycleStartDay,
-  required int totalBudget,
-}) async {
-  print('[BudgetHistoryService] syncIfNeeded start');
+  static Future<void> syncIfNeeded({
+    required int cycleStartDay,
+    required int totalBudget,
+  }) async {
+    print('[BudgetHistoryService] syncIfNeeded start');
 
-  final budgetSetting = await IsarService.getBudgetSetting();
-  if (budgetSetting == null) {
-    print('[BudgetHistoryService] skip: no budget setting');
-    return;
+    final budgetSetting = await IsarService.getBudgetSetting();
+    if (budgetSetting == null) {
+      print('[BudgetHistoryService] skip: no budget setting');
+      return;
+    }
+
+    final currentHistoryId = budgetSetting.currentBudgetHistoryLocalId;
+    if (currentHistoryId == null) {
+      print('[BudgetHistoryService] skip: no currentBudgetHistoryLocalId');
+      return;
+    }
+
+    final currentHistory = await IsarService.getBudgetHistoryById(
+      currentHistoryId,
+    );
+    if (currentHistory == null) {
+      print('[BudgetHistoryService] skip: current history not found');
+      return;
+    }
+
+    final now = getNow();
+    print(
+      '[BudgetHistoryService] current history '
+      'id=${currentHistory.id} '
+      'start=${currentHistory.startDate} '
+      'end=${currentHistory.endDate}',
+    );
+
+    if (now.isBefore(currentHistory.endDate)) {
+      print('[BudgetHistoryService] skip: current period not finished yet');
+      return;
+    }
+
+    final expenses = await IsarService.getExpenses();
+
+    final currentPeriodExpenses = expenses.where((expense) {
+      return !expense.effectiveSpentAt.isBefore(currentHistory.startDate) &&
+          expense.effectiveSpentAt.isBefore(currentHistory.endDate);
+    }).toList();
+
+    final currentTotalExpense = currentPeriodExpenses.fold<int>(
+      0,
+      (sum, expense) => sum + expense.amount,
+    );
+
+    currentHistory
+      ..totalBudget = currentHistory.totalBudget
+      ..totalExpense = currentTotalExpense;
+
+    await _finalizeHistory(currentHistory);
+    await IsarService.saveBudgetHistory(currentHistory);
+    print('[BudgetHistoryService] finalized history id=${currentHistory.id}');
+
+    final nextStart = currentHistory.endDate;
+    final nextEnd = DateTime(
+      nextStart.year,
+      nextStart.month + 1,
+      nextStart.day,
+    );
+
+    final nextPeriodExpenses = expenses.where((expense) {
+      return !expense.effectiveSpentAt.isBefore(nextStart) &&
+          expense.effectiveSpentAt.isBefore(nextEnd);
+    }).toList();
+
+    final nextTotalExpense = nextPeriodExpenses.fold<int>(
+      0,
+      (sum, expense) => sum + expense.amount,
+    );
+
+    final nextHistory = BudgetHistory()
+      ..startDate = nextStart
+      ..endDate = nextEnd
+      ..totalBudget = budgetSetting.totalBudget
+      ..totalExpense = nextTotalExpense
+      ..isAchieved = nextTotalExpense <= budgetSetting.totalBudget
+      ..streak = currentHistory.streak
+      ..bestStreak = currentHistory.bestStreak
+      ..createdAt = now;
+
+    await IsarService.saveBudgetHistory(nextHistory);
+    print(
+      '[BudgetHistoryService] created next history '
+      'id=${nextHistory.id} start=$nextStart end=$nextEnd',
+    );
+
+    budgetSetting
+      ..currentBudgetHistoryLocalId = nextHistory.id
+      ..updatedAt = now;
+    await IsarService.saveBudgetSetting(budgetSetting);
+
+    final isPremium = await _isPremiumUser();
+    if (isPremium) {
+      print('[BudgetHistoryService] sync start');
+      await BudgetHistorySyncService.syncBudgetHistory(currentHistory);
+      await BudgetHistorySyncService.syncBudgetHistory(nextHistory);
+      await BudgetSettingSyncService.syncBudgetSetting(budgetSetting);
+      print('[BudgetHistoryService] sync done');
+    }
   }
-
-  final currentHistoryId = budgetSetting.currentBudgetHistoryLocalId;
-  if (currentHistoryId == null) {
-    print('[BudgetHistoryService] skip: no currentBudgetHistoryLocalId');
-    return;
-  }
-
-  final currentHistory = await IsarService.getBudgetHistoryById(currentHistoryId);
-  if (currentHistory == null) {
-    print('[BudgetHistoryService] skip: current history not found');
-    return;
-  }
-
-  final now = getNow();
-  print(
-    '[BudgetHistoryService] current history '
-    'id=${currentHistory.id} '
-    'start=${currentHistory.startDate} '
-    'end=${currentHistory.endDate}',
-  );
-
-  if (now.isBefore(currentHistory.endDate)) {
-    print('[BudgetHistoryService] skip: current period not finished yet');
-    return;
-  }
-
-  final expenses = await IsarService.getExpenses();
-
-  final currentPeriodExpenses = expenses.where((expense) {
-    return !expense.createdAt.isBefore(currentHistory.startDate) &&
-        expense.createdAt.isBefore(currentHistory.endDate);
-  }).toList();
-
-  final currentTotalExpense = currentPeriodExpenses.fold<int>(
-    0,
-    (sum, expense) => sum + expense.amount,
-  );
-
-  currentHistory
-    ..totalBudget = currentHistory.totalBudget
-    ..totalExpense = currentTotalExpense;
-
-  await _finalizeHistory(currentHistory);
-  await IsarService.saveBudgetHistory(currentHistory);
-  print('[BudgetHistoryService] finalized history id=${currentHistory.id}');
-
-  final nextStart = currentHistory.endDate;
-  final nextEnd = DateTime(nextStart.year, nextStart.month + 1, nextStart.day);
-
-  final nextPeriodExpenses = expenses.where((expense) {
-    return !expense.createdAt.isBefore(nextStart) &&
-        expense.createdAt.isBefore(nextEnd);
-  }).toList();
-
-  final nextTotalExpense = nextPeriodExpenses.fold<int>(
-    0,
-    (sum, expense) => sum + expense.amount,
-  );
-
-  final nextHistory = BudgetHistory()
-    ..startDate = nextStart
-    ..endDate = nextEnd
-    ..totalBudget = budgetSetting.totalBudget
-    ..totalExpense = nextTotalExpense
-    ..isAchieved = nextTotalExpense <= budgetSetting.totalBudget
-    ..streak = currentHistory.streak
-    ..bestStreak = currentHistory.bestStreak
-    ..createdAt = now;
-
-  await IsarService.saveBudgetHistory(nextHistory);
-  print(
-    '[BudgetHistoryService] created next history '
-    'id=${nextHistory.id} start=$nextStart end=$nextEnd',
-  );
-
-  budgetSetting
-    ..currentBudgetHistoryLocalId = nextHistory.id
-    ..updatedAt = now;
-  await IsarService.saveBudgetSetting(budgetSetting);
-
-  final isPremium = await _isPremiumUser();
-  if (isPremium) {
-    print('[BudgetHistoryService] sync start');
-    await BudgetHistorySyncService.syncBudgetHistory(currentHistory);
-    await BudgetHistorySyncService.syncBudgetHistory(nextHistory);
-    await BudgetSettingSyncService.syncBudgetSetting(budgetSetting);
-    print('[BudgetHistoryService] sync done');
-  }
-}
 
   static Future<bool> _isPremiumUser() async {
     try {
@@ -161,7 +169,6 @@ static Future<void> syncIfNeeded({
     return _currentCycleStart(now, safeStartDay);
   }
 
-
   static DateTime _currentCycleStart(DateTime now, int cycleStartDay) {
     if (now.day >= cycleStartDay) {
       return DateTime(now.year, now.month, cycleStartDay);
@@ -175,8 +182,8 @@ static Future<void> syncIfNeeded({
     required DateTime end,
   }) {
     return expenses.where((expense) {
-      return !expense.createdAt.isBefore(start) &&
-          expense.createdAt.isBefore(end);
+      return !expense.effectiveSpentAt.isBefore(start) &&
+          expense.effectiveSpentAt.isBefore(end);
     }).toList();
   }
 }

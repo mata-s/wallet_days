@@ -1,10 +1,11 @@
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:saiyome/models/expense.dart';
+import 'package:saiyome/models/expense_occurrence.dart';
 import 'package:saiyome/models/income_fixed_cost_setting.dart';
 import 'package:saiyome/models/budget_history.dart';
+import 'package:saiyome/models/purchase_decision.dart';
 import 'package:saiyome/widget_sync_service.dart';
-
 
 class IsarService {
   static late Isar isar;
@@ -17,19 +18,27 @@ class IsarService {
 
     final dir = await getApplicationDocumentsDirectory();
 
-    isar = await Isar.open(
-      [ExpenseSchema, BudgetSettingSchema, IncomeFixedCostSettingSchema, BudgetHistorySchema],
-      directory: dir.path,
-    );
+    isar = await Isar.open([
+      ExpenseSchema,
+      ExpenseOccurrenceSchema,
+      BudgetSettingSchema,
+      IncomeFixedCostSettingSchema,
+      BudgetHistorySchema,
+      WishlistItemSchema,
+      PurchaseDecisionSchema,
+    ], directory: dir.path);
   }
 
-  static Future<void> _recalculateBudgetHistoryForDate(DateTime targetDate) async {
+  static Future<void> _recalculateBudgetHistoryForDate(
+    DateTime targetDate,
+  ) async {
     final histories = await isar.budgetHistorys.where().findAll();
 
     BudgetHistory? matchedHistory;
     for (final history in histories) {
       final isInRange =
-          !targetDate.isBefore(history.startDate) && !targetDate.isAfter(history.endDate);
+          !targetDate.isBefore(history.startDate) &&
+          !targetDate.isAfter(history.endDate);
       if (isInRange) {
         matchedHistory = history;
         break;
@@ -38,12 +47,12 @@ class IsarService {
 
     if (matchedHistory == null) return;
 
-    final expenses = await isar.expenses.where().findAll();
+    final expenses = await getExpenses();
     final totalExpense = expenses
         .where(
           (expense) =>
-              !expense.createdAt.isBefore(matchedHistory!.startDate) &&
-              !expense.createdAt.isAfter(matchedHistory.endDate),
+              !expense.effectiveSpentAt.isBefore(matchedHistory!.startDate) &&
+              expense.effectiveSpentAt.isBefore(matchedHistory.endDate),
         )
         .fold<int>(0, (sum, expense) => sum + expense.amount.toInt());
 
@@ -68,47 +77,77 @@ class IsarService {
   }
 
   static Future<void> saveExpense(Expense expense) async {
-    DateTime? previousCreatedAt;
+    DateTime? previousSpentAt;
     if (expense.id != Isar.autoIncrement) {
-      final existing = await isar.expenses.get(expense.id);
-      previousCreatedAt = existing?.createdAt;
+      final existing = await getExpenseById(expense.id);
+      previousSpentAt = existing?.effectiveSpentAt;
     }
 
     await isar.writeTxn(() async {
-      await isar.expenses.put(expense);
+      expense.id = await isar.expenses.put(expense);
+      if (expense.spentAt != null) {
+        await isar.expenseOccurrences.put(
+          ExpenseOccurrence()
+            ..id = expense.id
+            ..spentAt = expense.spentAt!,
+        );
+      } else {
+        await isar.expenseOccurrences.delete(expense.id);
+      }
     });
 
-    await _recalculateBudgetHistoryForDateRange(previousCreatedAt, expense.createdAt);
-    
-    final histories = await getBudgetHistories();
-  if (histories.isNotEmpty) {
-    final current = histories.first;
-    final remaining = current.totalBudget - current.totalExpense;
-    await WidgetSyncService.updateRemainingBudget(
-      remaining,
-      totalBudget: current.totalBudget,
+    await _recalculateBudgetHistoryForDateRange(
+      previousSpentAt,
+      expense.effectiveSpentAt,
     );
+
+    final histories = await getBudgetHistories();
+    if (histories.isNotEmpty) {
+      final current = histories.first;
+      final remaining = current.totalBudget - current.totalExpense;
+      await WidgetSyncService.updateRemainingBudget(
+        remaining,
+        totalBudget: current.totalBudget,
+      );
+    }
   }
-}
 
   static Future<void> deleteExpense(int id) async {
-    final existing = await isar.expenses.get(id);
+    final existing = await getExpenseById(id);
 
     await isar.writeTxn(() async {
       await isar.expenses.delete(id);
+      await isar.expenseOccurrences.delete(id);
     });
 
     if (existing != null) {
-      await _recalculateBudgetHistoryForDate(existing.createdAt);
+      await _recalculateBudgetHistoryForDate(existing.effectiveSpentAt);
     }
   }
 
-static Future<Expense?> getExpenseById(int id) async {
-  return await isar.expenses.get(id);
-}
+  static Future<Expense?> getExpenseById(int id) async {
+    final expense = await isar.expenses.get(id);
+    if (expense == null) return null;
+    final occurrence = await isar.expenseOccurrences.get(id);
+    expense.spentAt = occurrence?.spentAt;
+    return expense;
+  }
 
   static Future<List<Expense>> getExpenses() async {
-    return isar.expenses.where().sortByCreatedAtDesc().findAll();
+    final expenses = await isar.expenses
+        .where()
+        .sortByCreatedAtDesc()
+        .findAll();
+    if (expenses.isEmpty) return expenses;
+
+    final occurrences = await isar.expenseOccurrences.where().findAll();
+    final spentAtByExpenseId = <int, DateTime>{
+      for (final occurrence in occurrences) occurrence.id: occurrence.spentAt,
+    };
+    for (final expense in expenses) {
+      expense.spentAt = spentAtByExpenseId[expense.id];
+    }
+    return expenses;
   }
 
   static Future<void> saveBudgetSetting(BudgetSetting budgetSetting) async {
@@ -121,8 +160,10 @@ static Future<Expense?> getExpenseById(int id) async {
           existing!.currentBudgetHistoryLocalId;
     }
 
-    print('[IsarService] saveBudgetSetting '
-        'currentBudgetHistoryLocalId=${budgetSetting.currentBudgetHistoryLocalId}');
+    print(
+      '[IsarService] saveBudgetSetting '
+      'currentBudgetHistoryLocalId=${budgetSetting.currentBudgetHistoryLocalId}',
+    );
 
     await isar.writeTxn(() async {
       await isar.budgetSettings.clear();
@@ -130,12 +171,15 @@ static Future<Expense?> getExpenseById(int id) async {
     });
 
     final reloaded = await getBudgetSetting();
-    print('[IsarService] reloaded currentBudgetHistoryLocalId=${reloaded?.currentBudgetHistoryLocalId}');
+    print(
+      '[IsarService] reloaded currentBudgetHistoryLocalId=${reloaded?.currentBudgetHistoryLocalId}',
+    );
   }
 
   static Future<BudgetSetting?> getBudgetSetting() async {
     return isar.budgetSettings.where().findFirst();
   }
+
   static Future<IncomeFixedCostSetting?> getIncomeFixedCostSetting() async {
     return isar.incomeFixedCostSettings.where().findFirst();
   }
@@ -190,7 +234,8 @@ static Future<Expense?> getExpenseById(int id) async {
 
   static String _budgetHistoryPeriodKey(DateTime startDate, DateTime endDate) {
     String two(int value) => value.toString().padLeft(2, '0');
-    final startKey = '${startDate.year}-${two(startDate.month)}-${two(startDate.day)}';
+    final startKey =
+        '${startDate.year}-${two(startDate.month)}-${two(startDate.day)}';
     final endKey = '${endDate.year}-${two(endDate.month)}-${two(endDate.day)}';
     return '$startKey/$endKey';
   }
@@ -234,8 +279,8 @@ static Future<Expense?> getExpenseById(int id) async {
   }
 
   static Future<BudgetHistory?> getBudgetHistoryById(int id) async {
-  return await isar.budgetHistorys.get(id);
-}
+    return await isar.budgetHistorys.get(id);
+  }
 
   static Future<void> deleteBudgetHistoriesByIds(List<int> ids) async {
     if (ids.isEmpty) return;
@@ -244,20 +289,88 @@ static Future<Expense?> getExpenseById(int id) async {
     });
   }
 
+  static Future<WishlistItem> saveWishlistItem(WishlistItem item) async {
+    await isar.writeTxn(() async {
+      item.id = await isar.wishlistItems.put(item);
+    });
+    return item;
+  }
+
+  static Future<List<WishlistItem>> getWishlistItems() async {
+    return isar.wishlistItems.where().sortByCreatedAtDesc().findAll();
+  }
+
+  static Future<void> deleteWishlistItem(int id) async {
+    await isar.writeTxn(() async {
+      await isar.wishlistItems.delete(id);
+    });
+  }
+
+  static Future<PurchaseDecision> savePurchaseDecision(
+    PurchaseDecision decision,
+  ) async {
+    await isar.writeTxn(() async {
+      decision.id = await isar.purchaseDecisions.put(decision);
+    });
+    return decision;
+  }
+
+  static Future<List<PurchaseDecision>> getPurchaseDecisions({
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    final all = await isar.purchaseDecisions
+        .where()
+        .sortByCreatedAtDesc()
+        .findAll();
+    if (start == null && end == null) return all;
+    return all.where((decision) {
+      if (start != null && decision.createdAt.isBefore(start)) return false;
+      if (end != null && !decision.createdAt.isBefore(end)) return false;
+      return true;
+    }).toList();
+  }
+
+  static Future<PurchaseDecision> completeWishlistPurchase({
+    required int wishlistItemId,
+    required PurchaseDecision decision,
+  }) async {
+    await isar.writeTxn(() async {
+      decision.id = await isar.purchaseDecisions.put(decision);
+      await isar.wishlistItems.delete(wishlistItemId);
+    });
+    return decision;
+  }
+
   static Future<void> replaceAllData({
     required List<Expense> expenses,
     required BudgetSetting? budgetSetting,
     required IncomeFixedCostSetting? incomeFixedCostSetting,
     required List<BudgetHistory> budgetHistories,
+    required List<WishlistItem> wishlistItems,
+    required List<PurchaseDecision> purchaseDecisions,
   }) async {
     await isar.writeTxn(() async {
       await isar.expenses.clear();
+      await isar.expenseOccurrences.clear();
       await isar.budgetSettings.clear();
       await isar.incomeFixedCostSettings.clear();
       await isar.budgetHistorys.clear();
+      await isar.wishlistItems.clear();
+      await isar.purchaseDecisions.clear();
 
       if (expenses.isNotEmpty) {
         await isar.expenses.putAll(expenses);
+        await isar.expenseOccurrences.putAll(
+          expenses
+              .where((expense) => expense.spentAt != null)
+              .map(
+                (expense) => ExpenseOccurrence()
+                  ..id = expense.id
+                  ..spentAt = expense.spentAt!,
+              )
+              .toList(),
+        );
       }
 
       if (budgetSetting != null) {
@@ -269,9 +382,18 @@ static Future<Expense?> getExpenseById(int id) async {
       }
 
       if (budgetHistories.isNotEmpty) {
-        final dedupedBudgetHistories =
-            _dedupeBudgetHistoriesByExactPeriod(budgetHistories);
+        final dedupedBudgetHistories = _dedupeBudgetHistoriesByExactPeriod(
+          budgetHistories,
+        );
         await isar.budgetHistorys.putAll(dedupedBudgetHistories);
+      }
+
+      if (wishlistItems.isNotEmpty) {
+        await isar.wishlistItems.putAll(wishlistItems);
+      }
+
+      if (purchaseDecisions.isNotEmpty) {
+        await isar.purchaseDecisions.putAll(purchaseDecisions);
       }
     });
   }

@@ -8,23 +8,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 class RankingPage extends StatefulWidget {
   final List<Expense> expenses;
   final String Function(int) formatYen;
+  final DateTime currentPeriodStart;
+  final DateTime currentPeriodEnd;
 
   const RankingPage({
     super.key,
     required this.expenses,
     required this.formatYen,
+    required this.currentPeriodStart,
+    required this.currentPeriodEnd,
   });
 
   @override
   State<RankingPage> createState() => _RankingPageState();
 }
 
-enum _RangeType {
-  current,
-  all,
-  lastMonth,
-  yearly,
-}
+enum _RangeType { current, all, lastMonth, yearly }
 
 class _RankingPageState extends State<RankingPage> {
   _RangeType _range = _RangeType.current;
@@ -73,25 +72,32 @@ class _RankingPageState extends State<RankingPage> {
   }
 
   List<Expense> get _filtered {
-    // final now = DateTime.now();
-    final now = getNow();
-
     switch (_range) {
       case _RangeType.current:
-        return widget.expenses;
+        return widget.expenses.where((expense) {
+          return !expense.effectiveSpentAt.isBefore(
+                widget.currentPeriodStart,
+              ) &&
+              expense.effectiveSpentAt.isBefore(widget.currentPeriodEnd);
+        }).toList();
       case _RangeType.all:
         return widget.expenses;
       case _RangeType.lastMonth:
-        final firstDayThisMonth = DateTime(now.year, now.month, 1);
-        final firstDayLastMonth = DateTime(now.year, now.month - 1, 1);
-        final lastDayLastMonth = firstDayThisMonth.subtract(const Duration(days: 1));
+        final previousStart = DateTime(
+          widget.currentPeriodStart.year,
+          widget.currentPeriodStart.month - 1,
+          widget.currentPeriodStart.day,
+        );
+        final previousEnd = widget.currentPeriodStart;
 
         return widget.expenses.where((e) {
-          return e.createdAt.isAfter(firstDayLastMonth.subtract(const Duration(days: 1))) &&
-              e.createdAt.isBefore(lastDayLastMonth.add(const Duration(days: 1)));
+          return !e.effectiveSpentAt.isBefore(previousStart) &&
+              e.effectiveSpentAt.isBefore(previousEnd);
         }).toList();
       case _RangeType.yearly:
-        return widget.expenses.where((e) => e.createdAt.year == _selectedYear).toList();
+        return widget.expenses
+            .where((e) => e.effectiveSpentAt.year == _selectedYear)
+            .toList();
     }
   }
 
@@ -110,10 +116,14 @@ class _RankingPageState extends State<RankingPage> {
       );
     }
 
-    final items = totals.entries
-        .map((entry) => _StoreRankingItem(category: entry.key, amount: entry.value))
-        .toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final items =
+        totals.entries
+            .map(
+              (entry) =>
+                  _StoreRankingItem(category: entry.key, amount: entry.value),
+            )
+            .toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount));
 
     final total = items.fold<int>(0, (sum, e) => sum + e.amount);
 
@@ -123,20 +133,25 @@ class _RankingPageState extends State<RankingPage> {
   }
 
   double _compareWithLastMonth() {
-    // final now = DateTime.now();
-    final now = getNow();
+    if (_range != _RangeType.current) return 0;
 
-    final firstDayThisMonth = DateTime(now.year, now.month, 1);
-    final firstDayLastMonth = DateTime(now.year, now.month - 1, 1);
-    final lastDayLastMonth = firstDayThisMonth.subtract(const Duration(days: 1));
+    final previousStart = DateTime(
+      widget.currentPeriodStart.year,
+      widget.currentPeriodStart.month - 1,
+      widget.currentPeriodStart.day,
+    );
+    final previousEnd = widget.currentPeriodStart;
 
     final lastMonthExpenses = widget.expenses.where((e) {
-      return e.createdAt.isAfter(firstDayLastMonth.subtract(const Duration(days: 1))) &&
-          e.createdAt.isBefore(lastDayLastMonth.add(const Duration(days: 1)));
+      return !e.effectiveSpentAt.isBefore(previousStart) &&
+          e.effectiveSpentAt.isBefore(previousEnd);
     }).toList();
 
     final currentTotal = _filtered.fold<int>(0, (sum, e) => sum + e.amount);
-    final lastTotal = lastMonthExpenses.fold<int>(0, (sum, e) => sum + e.amount);
+    final lastTotal = lastMonthExpenses.fold<int>(
+      0,
+      (sum, e) => sum + e.amount,
+    );
 
     if (lastTotal == 0) return 0;
 
@@ -146,9 +161,9 @@ class _RankingPageState extends State<RankingPage> {
   String _label(_RangeType type) {
     switch (type) {
       case _RangeType.current:
-        return _t('この期間', 'This period');
+        return _t('今月', 'This month');
       case _RangeType.all:
-        return _t('これまで', 'All time');
+        return _t('全期間', 'All time');
       case _RangeType.lastMonth:
         return _t('先月', 'Last month');
       case _RangeType.yearly:
@@ -156,7 +171,10 @@ class _RankingPageState extends State<RankingPage> {
     }
   }
 
-  String _buildInsightComment(List<_StoreRankingItem> ranking, String compareText) {
+  String _buildInsightComment(
+    List<_StoreRankingItem> ranking,
+    String compareText,
+  ) {
     if (ranking.isEmpty) {
       return _t(
         'まだ支出が少ないから、使い方のクセはこれから見えてきそうだよ。',
@@ -166,6 +184,19 @@ class _RankingPageState extends State<RankingPage> {
 
     final top = ranking.first;
     final topPercent = (top.ratio * 100).round();
+
+    if (_range == _RangeType.all) {
+      if (ranking.length == 1) {
+        return _t(
+          '全期間では支出先がまだ${top.category}だけだよ。記録が増えると、使い方の傾向がもっと見えやすくなりそう。',
+          '${top.category} is your only spending destination so far. Your longer-term pattern will become clearer as you add more records.',
+        );
+      }
+      return _t(
+        '全期間でいちばん多い支出先は${top.category}で、全体の$topPercent%だったよ。長い目で見た使い方の軸になっているね。',
+        '${top.category} is your biggest spending destination across all time at $topPercent% of the total. It is a clear part of your longer-term pattern.',
+      );
+    }
 
     if (_range == _RangeType.lastMonth) {
       return _t(
@@ -194,10 +225,25 @@ class _RankingPageState extends State<RankingPage> {
       );
     }
 
-    if (_range == _RangeType.all) {
+    if (ranking.length == 1) {
       return _t(
-        'これまででいちばん多い支出先は${top.category}だったよ。全体の$topPercent%で、使い方のクセがはっきり出てるね。',
-        '${top.category} is your biggest spending area so far, making up $topPercent% of the total. Your spending pattern is pretty clear here.',
+        '今月はまだ${top.category}だけが記録されているよ。支出が増えると、今月の傾向がもう少し見えてきそう。',
+        '${top.category} is the only spending destination recorded this month. This month’s pattern will become clearer as more expenses are added.',
+      );
+    }
+
+    if (top.ratio >= 0.6) {
+      return _t(
+        '今月は${top.category}が全体の$topPercent%を占めていて、支出がここに集まっているね。',
+        '${top.category} accounts for $topPercent% of this month’s spending, so your expenses are concentrated here.',
+      );
+    }
+
+    final secondPercent = (ranking[1].ratio * 100).round();
+    if (topPercent - secondPercent <= 5) {
+      return _t(
+        '今月は${top.category}と${ranking[1].category}がほぼ同じくらい。ひとつに偏らず、支出が分かれているね。',
+        '${top.category} and ${ranking[1].category} are nearly tied this month, so your spending is spread across more than one place.',
       );
     }
 
@@ -241,8 +287,14 @@ class _RankingPageState extends State<RankingPage> {
     final compareText = compareRate == 0
         ? ''
         : compareRate > 0
-            ? _t('先月より +${(compareRate * 100).round()}%', '+${(compareRate * 100).round()}% vs last month')
-            : _t('先月より ${(compareRate * 100).round()}%', '${(compareRate * 100).round()}% vs last month');
+        ? _t(
+            '先月より +${(compareRate * 100).round()}%',
+            '+${(compareRate * 100).round()}% vs last month',
+          )
+        : _t(
+            '先月より ${(compareRate * 100).round()}%',
+            '${(compareRate * 100).round()}% vs last month',
+          );
     final insightComment = _buildInsightComment(ranking, compareText);
 
     return Scaffold(
@@ -256,26 +308,27 @@ class _RankingPageState extends State<RankingPage> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: [
-                      _RangeType.current,
-                      _RangeType.all,
-                      _RangeType.lastMonth,
-                      _RangeType.yearly,
-                    ].map((type) {
-                      final selected = _range == type;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(_label(type)),
-                          selected: selected,
-                          onSelected: (_) {
-                            setState(() {
-                              _range = type;
-                            });
-                          },
-                        ),
-                      );
-                    }).toList(),
+                    children:
+                        [
+                          _RangeType.current,
+                          _RangeType.all,
+                          _RangeType.lastMonth,
+                          _RangeType.yearly,
+                        ].map((type) {
+                          final selected = _range == type;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(_label(type)),
+                              selected: selected,
+                              onSelected: (_) {
+                                setState(() {
+                                  _range = type;
+                                });
+                              },
+                            ),
+                          );
+                        }).toList(),
                   ),
                 ),
                 if (_range == _RangeType.yearly)
@@ -283,7 +336,10 @@ class _RankingPageState extends State<RankingPage> {
                     onTap: _showYearPicker,
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF8F9FC),
                         borderRadius: BorderRadius.circular(14),
@@ -293,7 +349,10 @@ class _RankingPageState extends State<RankingPage> {
                         children: [
                           Text(
                             _formatYear(_selectedYear),
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           const Icon(Icons.keyboard_arrow_down),
                         ],
@@ -380,10 +439,15 @@ class _RankingPageState extends State<RankingPage> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: isTop3 ? const Color(0xFFFFF7E0) : Colors.white,
+                          color: isTop3
+                              ? const Color(0xFFFFF7E0)
+                              : Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: isTop3
-                              ? Border.all(color: Colors.orange.withOpacity(0.5), width: 1.5)
+                              ? Border.all(
+                                  color: Colors.orange.withOpacity(0.5),
+                                  width: 1.5,
+                                )
                               : null,
                         ),
                         child: Column(
@@ -398,10 +462,10 @@ class _RankingPageState extends State<RankingPage> {
                                     color: index == 0
                                         ? Colors.orange
                                         : index == 1
-                                            ? Colors.grey
-                                            : index == 2
-                                                ? Colors.brown
-                                                : Colors.black,
+                                        ? Colors.grey
+                                        : index == 2
+                                        ? Colors.brown
+                                        : Colors.black,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -434,11 +498,9 @@ class _RankingPageState extends State<RankingPage> {
   void _showYearPicker() {
     FocusScope.of(context).requestFocus(FocusNode());
 
-    final years = widget.expenses
-        .map((e) => e.createdAt.year)
-        .toSet()
-        .toList()
-      ..sort((a, b) => b.compareTo(a));
+    final years =
+        widget.expenses.map((e) => e.effectiveSpentAt.year).toSet().toList()
+          ..sort((a, b) => b.compareTo(a));
 
     int tempIndex = years.indexOf(_selectedYear);
     if (tempIndex < 0) tempIndex = 0;
@@ -452,17 +514,26 @@ class _RankingPageState extends State<RankingPage> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: Text(_t('キャンセル', 'Cancel'), style: const TextStyle(fontSize: 16)),
+                      child: Text(
+                        _t('キャンセル', 'Cancel'),
+                        style: const TextStyle(fontSize: 16),
+                      ),
                     ),
                     Text(
                       _t('年を選択', 'Select year'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     TextButton(
                       onPressed: () {
@@ -473,7 +544,10 @@ class _RankingPageState extends State<RankingPage> {
                       },
                       child: Text(
                         _t('決定', 'Done'),
-                        style: const TextStyle(fontSize: 16, color: Colors.blue),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: Colors.blue,
+                        ),
                       ),
                     ),
                   ],
@@ -519,11 +593,7 @@ class _StoreRankingItem {
     this.ratio = 0,
   });
 
-  _StoreRankingItem copyWith({
-    String? category,
-    int? amount,
-    double? ratio,
-  }) {
+  _StoreRankingItem copyWith({String? category, int? amount, double? ratio}) {
     return _StoreRankingItem(
       category: category ?? this.category,
       amount: amount ?? this.amount,

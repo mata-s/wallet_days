@@ -56,6 +56,20 @@ type TitleResult = {
   rarity: "common" | "rare" | "epic";
 };
 
+type PurchaseDecisionSummary = {
+  totalDecisionCount: number;
+  purchasedCount: number;
+  skippedCount: number;
+  skippedAmount: number;
+  currencyCode: string;
+  largestSkippedPurchase: {
+    itemName: string | null;
+    amount: number;
+    currencyCode: string;
+    createdAt: string;
+  } | null;
+};
+
 Deno.serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -84,11 +98,15 @@ Deno.serve(async (req) => {
     const localId = Number(body.budget_history_local_id);
     const useAi = Boolean(body.use_ai ?? true);
     const lang = normalizeLang(body.lang);
+    const purchaseDecisionSummary = normalizePurchaseDecisionSummary(
+      body.purchaseDecisionSummary,
+    );
 
     console.log("[generate-monthly-report] request", {
       localId,
       useAi,
       lang,
+      hasPurchaseDecisionSummary: purchaseDecisionSummary !== null,
     });
 
     const {
@@ -314,6 +332,7 @@ Deno.serve(async (req) => {
           achieved,
           topCategories: categoryJson.slice(0, 5),
           historyText: prevText,
+          purchaseDecisionSummary,
         });
 
         if (aiText) {
@@ -1087,7 +1106,12 @@ async function generateAiAdvice(args: {
   achieved: boolean;
   topCategories: Array<{ name: string; amount: number; ratio: number }>;
   historyText: string;
+  purchaseDecisionSummary: PurchaseDecisionSummary | null;
 }): Promise<string | null> {
+  const purchaseDecisionContext = buildPurchaseDecisionPromptContext(
+    args.purchaseDecisionSummary,
+    args.lang,
+  );
   const prompt = args.lang === "en"
     ? `
 You are a monthly reflection writer for a budgeting app with a gentle characterful tone.
@@ -1117,6 +1141,7 @@ Remaining: ${formatMoney(args.remainingAmount, args.lang)}
 Achieved: ${args.achieved}
 Categories: ${JSON.stringify(args.topCategories)}
 History: ${args.historyText}
+${purchaseDecisionContext}
 `
     : `
 あなたは少しキャラクター感のある家計アプリの月次ふりかえり生成AIです。
@@ -1151,6 +1176,7 @@ History: ${args.historyText}
 達成: ${args.achieved}
 カテゴリ: ${JSON.stringify(args.topCategories)}
 履歴: ${args.historyText}
+${purchaseDecisionContext}
 `;
 
   const response = await fetch("https://api.openai.com/v1/responses", {
@@ -1185,6 +1211,95 @@ History: ${args.historyText}
   }
 
   return text.trim();
+}
+
+function normalizePurchaseDecisionSummary(
+  value: unknown,
+): PurchaseDecisionSummary | null {
+  if (!value || typeof value !== "object") return null;
+  const source = value as Record<string, unknown>;
+  const integer = (key: string) => {
+    const parsed = Number(source[key]);
+    return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+  };
+  const totalDecisionCount = integer("totalDecisionCount");
+  const purchasedCount = integer("purchasedCount");
+  const skippedCount = integer("skippedCount");
+  const skippedAmount = integer("skippedAmount");
+  const currencyCode = String(source.currencyCode ?? "").trim();
+  if (
+    totalDecisionCount === null ||
+    purchasedCount === null ||
+    skippedCount === null ||
+    skippedAmount === null ||
+    !currencyCode ||
+    purchasedCount + skippedCount !== totalDecisionCount
+  ) {
+    return null;
+  }
+
+  let largestSkippedPurchase: PurchaseDecisionSummary["largestSkippedPurchase"] =
+    null;
+  const largest = source.largestSkippedPurchase;
+  if (largest && typeof largest === "object") {
+    const item = largest as Record<string, unknown>;
+    const amount = Number(item.amount);
+    const itemCurrencyCode = String(item.currencyCode ?? "").trim();
+    const createdAt = String(item.createdAt ?? "").trim();
+    if (
+      Number.isInteger(amount) &&
+      amount >= 0 &&
+      amount <= skippedAmount &&
+      itemCurrencyCode === currencyCode &&
+      createdAt &&
+      !Number.isNaN(Date.parse(createdAt))
+    ) {
+      const rawName = item.itemName;
+      largestSkippedPurchase = {
+        itemName: typeof rawName === "string" && rawName.trim()
+          ? rawName.trim()
+          : null,
+        amount,
+        currencyCode: itemCurrencyCode,
+        createdAt,
+      };
+    }
+  }
+
+  return {
+    totalDecisionCount,
+    purchasedCount,
+    skippedCount,
+    skippedAmount,
+    currencyCode,
+    largestSkippedPurchase,
+  };
+}
+
+function buildPurchaseDecisionPromptContext(
+  summary: PurchaseDecisionSummary | null,
+  lang: "ja" | "en",
+): string {
+  if (!summary) return "";
+  const data = JSON.stringify(summary);
+  if (lang === "en") {
+    return `
+Purchase decision data (already calculated and final): ${data}
+- Do not recalculate, infer, or change any number in this data.
+- skippedAmount is only the total listed price of purchases the user skipped.
+- skippedAmount is not money actually saved, deposited, earned, or added to the user's balance.
+- Never describe skippedAmount as savings, money saved, money deposited, profit, or a gain.
+- If mentioning it, say the user skipped purchases totaling that amount.
+`;
+  }
+  return `
+購入判断データ（Dart側で計算済みの確定値）: ${data}
+- このデータの金額・件数を再計算、推測、変更しないでください。
+- skippedAmountは、購入を見送った商品の金額合計にすぎません。
+- skippedAmountは、実際の貯金額、節約額、利益、残高の増加ではありません。
+- 「節約した」「貯金した」「得した」と表現しないでください。
+- 言及する場合は「合計○円分の購入を見送った」と表現してください。
+`;
 }
 
 function normalizeLang(value: unknown): "ja" | "en" {

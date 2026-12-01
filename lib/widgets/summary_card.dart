@@ -37,6 +37,7 @@ class SummaryCard extends StatelessWidget {
   final String? remainingSubMessage;
   final String? cyclePeriod;
   final String? characterImagePath;
+  final VoidCallback? onPurchaseDecision;
 
   const SummaryCard({
     super.key,
@@ -54,6 +55,7 @@ class SummaryCard extends StatelessWidget {
     this.cyclePeriod,
     this.characterImagePath,
     this.languageCode,
+    this.onPurchaseDecision,
   });
 
   @override
@@ -137,6 +139,36 @@ class SummaryCard extends StatelessWidget {
                 fontWeight: FontWeight.w500,
               ),
             ),
+            if (onPurchaseDecision != null) ...[
+              const SizedBox(height: 10),
+              InkWell(
+                onTap: isLoading ? null : onPurchaseDecision,
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF1EA),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.shopping_bag_outlined, color: Color(0xFFFF8A65), size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_t(context, 'これ、買って大丈夫？', 'Can I afford this?'), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800)),
+                            Text(_t(context, '買ったあとの予算をチェック', 'Check your budget after buying'), style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, color: Colors.black45),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             if (totalBudget != null && usedAmount != null) ...[
               const SizedBox(height: 16),

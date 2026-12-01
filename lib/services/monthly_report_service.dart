@@ -3,15 +3,14 @@ import 'package:saiyome/utils/time_provider.dart';
 import 'package:saiyome/models/isar_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:saiyome/services/purchase_decision_report_service.dart';
+import 'package:saiyome/services/purchase_decision_service.dart';
 
 class MonthlyReportResult {
   final Map<String, dynamic> report;
   final bool created;
 
-  const MonthlyReportResult({
-    required this.report,
-    required this.created,
-  });
+  const MonthlyReportResult({required this.report, required this.created});
 }
 
 class MonthlyReportService {
@@ -83,7 +82,9 @@ class MonthlyReportService {
   }) async {
     await _ensurePremiumUser();
 
-    print('[MonthlyReportService] shouldGenerateReport now=$now periodEnd=$periodEnd');
+    print(
+      '[MonthlyReportService] shouldGenerateReport now=$now periodEnd=$periodEnd',
+    );
     if (!now.isAfter(periodEnd)) return false;
 
     final existing = await getReportForPeriod(
@@ -159,11 +160,25 @@ class MonthlyReportService {
       return MonthlyReportResult(report: existing, created: false);
     }
 
+    final history = await IsarService.getBudgetHistoryById(localId);
+    if (history == null) {
+      throw Exception('月次レポートの予算履歴が見つかりません。');
+    }
+    final lang = await _currentLang();
+    final purchaseDecisionSummary = await PurchaseDecisionReportService.load(
+      periodStart: history.startDate,
+      periodEnd: history.endDate,
+      currencyCode: PurchaseDecisionService.currencyCodeForLanguage(lang),
+    );
+
     final payload = {
       'user_id': _userId,
       'budget_history_local_id': localId,
       'use_ai': useAi,
-      'lang': await _currentLang(),
+      'lang': lang,
+      'purchaseDecisionSummary': purchaseDecisionSummary.hasDecisions
+          ? purchaseDecisionSummary.toJson()
+          : null,
     };
 
     print('[MonthlyReportService] generateByLocalId payload=$payload');
@@ -214,12 +229,15 @@ class MonthlyReportService {
     }
 
     final histories = await IsarService.getBudgetHistories();
-    final sorted = [...histories]..sort((a, b) => a.startDate.compareTo(b.startDate));
+    final sorted = [...histories]
+      ..sort((a, b) => a.startDate.compareTo(b.startDate));
     final currentIndex = sorted.indexWhere((h) => h.id == currentId);
 
-    print('[MonthlyReportService] autoGenerateIfNeeded '
-        'now=$effectiveNow currentId=$currentId currentIndex=$currentIndex '
-        'currentStart=${currentHistory.startDate} currentEnd=${currentHistory.endDate}');
+    print(
+      '[MonthlyReportService] autoGenerateIfNeeded '
+      'now=$effectiveNow currentId=$currentId currentIndex=$currentIndex '
+      'currentStart=${currentHistory.startDate} currentEnd=${currentHistory.endDate}',
+    );
 
     if (currentIndex <= 0) {
       print('[MonthlyReportService] skip: no previous history');
@@ -234,16 +252,22 @@ class MonthlyReportService {
       return false;
     }
 
-    final existing = await getReportForHistoryLocalId(localId: previousHistory.id);
+    final existing = await getReportForHistoryLocalId(
+      localId: previousHistory.id,
+    );
     if (existing != null) {
-      print('[MonthlyReportService] skip: report already exists for localId=${previousHistory.id}');
+      print(
+        '[MonthlyReportService] skip: report already exists for localId=${previousHistory.id}',
+      );
       print('[MonthlyReportService] existing report => $existing');
       return false;
     }
 
-    print('[MonthlyReportService] generate report for previous history '
-        'localId=${previousHistory.id} '
-        'start=${previousHistory.startDate} end=${previousHistory.endDate}');
+    print(
+      '[MonthlyReportService] generate report for previous history '
+      'localId=${previousHistory.id} '
+      'start=${previousHistory.startDate} end=${previousHistory.endDate}',
+    );
 
     await getOrCreateReportByLocalId(localId: previousHistory.id);
     return true;
@@ -257,14 +281,21 @@ class MonthlyReportService {
       return override;
     }
 
-    final metadataLocale = Supabase.instance.client.auth.currentSession?.user.userMetadata?['locale'];
+    final metadataLocale = Supabase
+        .instance
+        .client
+        .auth
+        .currentSession
+        ?.user
+        .userMetadata?['locale'];
     if (metadataLocale == 'en') {
       print('[MonthlyReportService] lang metadata=en');
       return 'en';
     }
 
     // fallback to device locale
-    final deviceLocale = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    final deviceLocale =
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode;
     final result = deviceLocale == 'ja' ? 'ja' : 'en';
     print('[MonthlyReportService] lang device=$deviceLocale => $result');
     return result;
